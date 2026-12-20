@@ -1,85 +1,83 @@
-# Architecture Decision Records (ADRs)
+# Engineering Decisions (ADRs)
 
-Ten core engineering decisions for the platform. Every decision documents context, selection, rationale, rejected alternatives, trade-offs, and operational impact.
+These are the ten main decisions behind the platform. I kept each one short: context, choice, why I picked it, what I rejected, trade-offs, and day-to-day impact.
 
----
+## ADR-01: Managed EKS vs self-managed Kubernetes
+- Context: I need a reliable Kubernetes control plane for `99.9%` shared and `99.95%` dedicated SLOs without spending weeks maintaining it.
+- Choice: Amazon EKS (`infrastructure/modules/kubernetes/`). Status: Validated only.
+- Why: AWS runs etcd, 3-AZ API server HA, patching, and OIDC/IRSA.
+- Rejected: self-managed `kubeadm` or kops on EC2. Too much toil around etcd backups, upgrades, and security patching.
+- Trade-offs: about `$73/mo` control-plane fee and AWS coupling in exchange for low maintenance.
+- Operational impact: I only own worker nodes, addons, and Kubernetes minor upgrades.
 
-### ADR-01: Managed EKS vs. Self-Managed Kubernetes
-- **Context:** Need a production Kubernetes control plane supporting 99.9% (shared) / 99.95% (dedicated) SLOs with a small DevOps team (8–10h assignment scope).
-- **Choice:** Amazon EKS (`infrastructure/modules/kubernetes/`).
-- **Reason:** AWS manages etcd, API server HA across 3 AZs, patching, and OIDC/IRSA integration.
-- **Rejected alternatives:** Self-managed `kubeadm`/kops on EC2 (heavy etcd backup/upgrade/security toil).
-- **Trade-offs:** ~$73/mo control plane fee + AWS coupling vs. near-zero control-plane maintenance.
-- **Operational impact:** Team owns worker nodes, addons, and K8s minor upgrades only.
+## ADR-02: Managed RDS PostgreSQL vs self-managed PostgreSQL
+- Context: I need Multi-AZ failover, PITR backups, KMS encryption, and strict EU residency.
+- Choice: Amazon RDS PostgreSQL Multi-AZ (`infrastructure/modules/data/`). Status: Validated only.
+- Why: synchronous standby, automated backups, 5-min PITR, and `manage_master_user_password = true` come out of the box.
+- Rejected: Postgres StatefulSet on EBS for production (manual failover, WAL archiving, backup checks, and upgrade risk). I still used an in-cluster StatefulSet on local `kind` only so I could test for free.
+- Trade-offs: higher monthly cost and less superuser access for lower on-call risk.
+- Operational impact: I still need PgBouncer for connection limits and regular restore tests.
 
-### ADR-02: Managed RDS PostgreSQL vs. Self-Managed PostgreSQL
-- **Context:** Stateful relational DB with PITR, encryption, Multi-AZ failover, and EU residency.
-- **Choice:** Amazon RDS PostgreSQL Multi-AZ (`infrastructure/modules/data/`).
-- **Reason:** Built-in synchronous standby, automated backups, 5-min PITR, KMS encryption, and `manage_master_user_password = true`.
-- **Rejected alternatives:** Postgres StatefulSet on EBS (manual failover, WAL archiving, backup validation, and upgrade risk). Local `kind` still uses an in-cluster StatefulSet for zero-cost testing only.
-- **Trade-offs:** Higher monthly cost and less superuser control vs. reliable recovery and lower on-call burden.
-- **Operational impact:** Still requires PgBouncer for `max_connections` protection and quarterly restore tests.
+## ADR-03: Managed ElastiCache Redis vs self-managed Redis
+- Context: Redis backs a queue of `20,000 jobs/hr` and needs automatic failover and TLS in transit.
+- Choice: Amazon ElastiCache Redis Multi-AZ replication group (`infrastructure/modules/data/`). Status: Validated only.
+- Why: automatic primary failover, TLS, KMS encryption, and daily snapshots without babysitting Sentinel or Cluster quorums.
+- Rejected: self-managed Redis StatefulSet on Kubernetes (split-brain and patching overhead).
+- Trade-offs: managed monthly cost vs simpler operations.
+- Operational impact: Redis list `BRPOP` still drops an in-flight job on a hard kill (`OOMKilled`), so the app team should use reliable queues or idempotent retries.
 
-### ADR-03: Managed ElastiCache Redis vs. Self-Managed Redis
-- **Context:** Queue backing 20,000 jobs/hr with automatic failover and in-transit TLS.
-- **Choice:** Amazon ElastiCache Redis replication group Multi-AZ (`infrastructure/modules/data/`).
-- **Reason:** Automated primary failover, TLS, KMS encryption, and daily snapshots without maintaining Sentinel/Cluster quorums.
-- **Rejected alternatives:** Self-managed Redis StatefulSet on K8s (split-brain and patching risk).
-- **Trade-offs:** Monthly managed cost vs. simpler operations.
-- **Operational impact:** Redis list `BRPOP` semantics still mean hard pod kills can lose an in-flight job unless the black-box app implements reliable queues or idempotent retries.
+## ADR-04: Canary releases for the API (Argo Rollouts)
+- Context: the API needs `p95 < 400 ms` and tight availability targets.
+- Choice: Argo Rollouts canary (`5 -> 20 -> 50 -> 100%`) gated by Prometheus `AnalysisTemplate` (`error-rate <= 2%`, `p95 < 0.4 s`). Status: Run locally (`ingress-nginx`) / Validated only (AWS ALB).
+- Why: bad code hits only 5% of users and rolls back automatically (`evidence/02-bad-release-rollback-v3.txt`).
+- Rejected: blue/green (doubles peak compute cost near the budget ceiling) and standard RollingUpdate (no weighted split or metric gate).
+- Trade-offs: deploys take 2-4 minutes longer and add a controller CRD plus weighted Ingress. On local `kind` I also hit `ingress-nginx` restarts (`RESTARTS: 3`) from default `timeout=1s` probes (`evidence/01-02-failure-diagnosis-rootcause.txt`), which I fixed in `platform/local/ingress-nginx-values.yaml`.
+- Operational impact: Argo CD needs `ignoreDifferences` for `Service.spec.selector` and `Rollout.spec.replicas`.
 
-### ADR-04: API Deployment Strategy — Canary (Argo Rollouts)
-- **Context:** API has strict p95 < 400 ms and 99.9%/99.95% availability targets.
-- **Choice:** Argo Rollouts **Canary** (`5% → 20% → 50% → 100%`) gated by Prometheus `AnalysisTemplate` (`error-rate <= 2%`, `p95 < 0.4 s`).
-- **Reason:** Limits blast radius of bad releases to 5% of traffic and rolls back automatically (`evidence/02-bad-release-rollback-v3.txt`).
-- **Rejected alternatives:** Blue/green (doubles peak compute cost — risky near budget ceiling), standard RollingUpdate (no automated Prometheus metric gate or weighted traffic split).
-- **Trade-offs:** Deploys take ~2–4 minutes longer and require controller CRDs + weighted Ingress (`ingress-nginx` locally / ALB target groups on AWS).
-- **Operational impact:** Engineers rely on `AnalysisRun` status and `ignoreDifferences` in Argo CD.
+## ADR-05: Surge-first rolling updates for the worker
+- Context: workers consume Redis jobs (no HTTP traffic) that can run up to 60 s.
+- Choice: Kubernetes `RollingUpdate` (`maxSurge: 1`, `maxUnavailable: 0`) with `terminationGracePeriodSeconds: 90`. Status: Run locally.
+- Why: a new worker starts before an old one gets `SIGTERM`, and 90 s gives active 60 s jobs room to finish (`evidence/03b-keda-and-sigterm-drain.txt` proved a 12 s job finished cleanly).
+- Rejected: HTTP canary routing (does not apply to queue workers) and `Recreate` (drops throughput during deploys).
+- Trade-offs: briefly runs one extra worker pod during rollouts.
+- Operational impact: if max job runtime grows past 60 s, `terminationGracePeriodSeconds` has to grow with it.
 
-### ADR-05: Worker Deployment Strategy — Surge-First Rolling
-- **Context:** Workers pull jobs from Redis (no HTTP ingress) with up to 60 s runtime per job.
-- **Choice:** Kubernetes `RollingUpdate` (`maxSurge: 1`, `maxUnavailable: 0`) + `terminationGracePeriodSeconds: 90`.
-- **Reason:** New worker comes online before old worker receives `SIGTERM`, and the 90 s grace window lets active 60 s jobs finish cleanly (`evidence/03b-keda-and-sigterm-drain.txt`).
-- **Rejected alternatives:** HTTP canary routing (not applicable to queue consumers), `Recreate` (causes throughput gap during deploys).
-- **Trade-offs:** Brief +1 worker pod during updates vs. zero dropped jobs and continuous queue draining.
-- **Operational impact:** Any increase in max job duration requires raising `terminationGracePeriodSeconds` accordingly.
+## ADR-06: GitOps pull (Argo CD) vs pipeline push
+- Context: I want auditable promotions, drift reconciliation, and consistent multi-tenant rollouts across `dev`, `staging`, `prod`, and dedicated tenants.
+- Choice: GitOps pull with Argo CD (`platform/argocd/applications.yaml`, `docs/gitops-rollout-note.md`). Status: Validated only.
+- Why: Git stays the single source of truth, CI does not need cluster admin access, and Argo CD self-heals drift while ignoring HPA/Rollout fields via `ignoreDifferences`.
+- Rejected: pipeline push (`helm upgrade` straight from GitHub Actions). It exposes cluster credentials to CI and hit Helm v4 Server-Side Apply field-ownership conflicts locally.
+- Trade-offs: Argo CD adds controller CPU and RAM. On my 4-CPU laptop VM, its 5 pods pushed CPU to `500.09%` with API TLS timeouts (`evidence/b6-argocd-status.txt`), so I kept only the CRD dry-run locally and removed it.
+- Operational impact: normal rollbacks revert a Git digest commit. Emergency stops use `kubectl argo rollouts abort`.
 
-### ADR-06: GitOps Pull (Argo CD) vs. Pipeline Push
-- **Context:** Need auditable promotions, drift reconciliation, and safe multi-tenant rollouts across `dev`, `staging`, `prod`, and dedicated tenants.
-- **Choice:** **GitOps Pull** via Argo CD (`platform/argocd/applications.yaml`, `docs/gitops-rollout-note.md`).
-- **Reason:** Git is the single source of truth; CI never needs cluster admin kubeconfigs; Argo CD self-heals manual drift and handles HPA/Rollout ownership via `ignoreDifferences`.
-- **Rejected alternatives:** Pipeline push (`helm upgrade` directly from GitHub Actions — requires exposing EKS API/credentials to CI and suffered Helm v4 SSA ownership conflicts locally).
-- **Trade-offs:** Adds Argo CD controller CPU/RAM (exceeded 4-CPU laptop VM when combined with full local stack; **Validated only** locally).
-- **Operational impact:** Rollbacks happen by reverting a Git digest commit (or `argo rollouts abort` during incident response).
+## ADR-07: Shared namespace + dedicated data stacks for multi-tenancy
+- Context: the platform must support a `99.9%` shared tier and `99.95%` dedicated tenants, with new tenants live in under 30 minutes.
+- Choice: one Helm chart and one Terraform tenant module. Shared uses namespace isolation (`ResourceQuota`, `NetworkPolicy`). Dedicated gets its own RDS, ElastiCache, Secrets Manager secret, and namespace on AWS. Status: Run locally (`beta-eu` reused local DB/Redis) / Validated only (AWS module).
+- Why: keeps shared unit cost low while isolating data and noisy neighbors for dedicated tenants.
+- Rejected: a separate EKS cluster per small tenant (wastes control-plane and addon cost, slower onboarding) and one shared RDS for all tenants (weak isolation for a dedicated tier).
+- Trade-offs: the local `beta-eu` demo reused `app-local` Postgres and Redis to fit laptop RAM. I documented that explicitly.
+- Operational impact: fleet rollouts run Ring 0 (`shared`), then Ring 1 (`beta-eu`), then Ring 2+ (Design only), halting on failure (`scripts/fleet-rollout.ps1`).
 
-### ADR-07: Tenant Isolation — Shared Namespace + Dedicated Data Stacks
-- **Context:** Must support 99.9% shared environment and 99.95% dedicated tenants with < 30 min onboarding.
-- **Choice:** One Helm chart + one Terraform tenant module: **shared** uses namespace + `ResourceQuota` + `NetworkPolicy`; **dedicated** gets isolated RDS, ElastiCache, Secrets Manager, and namespace (optionally dedicated VPC/cluster for strict enterprise compliance).
-- **Reason:** Balances unit economics for shared tenants with noisy-neighbor/data protection for dedicated 99.95% tenants.
-- **Rejected alternatives:** Full separate EKS cluster per small tenant (wastes control-plane/addon cost and slows onboarding), shared RDS for all tenants (fails strict data-isolation expectation).
-- **Trade-offs:** Local `kind` demo (`beta-eu`) reused shared local DB/Redis to fit laptop RAM — documented explicitly as local-only.
-- **Operational impact:** Fleet rollouts run Ring 0 (`shared`) → Ring 1 (`beta-eu` canary) → Ring 2+ (remaining dedicated) with halt-on-failure (`scripts/fleet-rollout.ps1`).
+## ADR-08: Lean Terraform layout (4 AWS modules + 1 environment)
+- Context: I want cloud-agnostic IaC I can actually defend in 60 minutes.
+- Choice: 4 AWS modules (`networking`, `kubernetes`, `data`, `identity-secrets`), 1 `tenant` policy module, 1 AWS environment (`eu-central-1`), and separate `platform` and `app` roots taking only `kubeconfig_path`. State uses S3 native locking (`use_lockfile = true`). Status: Validated only (`evidence/b1-terraform-validate.txt`).
+- Why: avoids copying VPC and EKS stacks three times for `dev`, `staging`, and `prod`, and drops the legacy DynamoDB lock table.
+- Rejected: three separate AWS VPC/EKS environments (3x cost and drift surface) and tiny one-resource wrapper modules.
+- Trade-offs: `dev`, `staging`, and `prod` share one cluster failure domain right now. Splitting `prod` into its own AWS account is in `docs/roadmap-90-days.md`.
+- Operational impact: `fmt`, `init -backend=false`, and `validate` passed on all 10 roots (`exit=0`).
 
-### ADR-08: Lean Terraform Structure (4 Provider Modules + 1 AWS Env)
-- **Context:** Keep IaC cloud-agnostic, DRY, and explainable in a 60-minute review.
-- **Choice:** 4 AWS modules (`networking`, `kubernetes`, `data`, `identity-secrets`) + `tenant` policy module + **1** AWS environment (`eu-central-1`) + separate `platform` and `app` layers taking only `kubeconfig_path` + S3 native locking (`use_lockfile = true`).
-- **Reason:** Eliminates duplicating full VPC/EKS stacks for `dev`/`staging`/`prod` (which are Helm value stages/namespaces instead) and drops the legacy DynamoDB lock table.
-- **Rejected alternatives:** 3 separate AWS VPC/EKS environments (3x cost and drift surface), micro-modules wrapping single resources (unnecessary abstraction).
-- **Trade-offs:** `dev`/`staging`/`prod` share control-plane failure domain on the single AWS cluster (noted in `docs/roadmap-90-days.md` to split prod into its own AWS account later).
-- **Operational impact:** Fast `fmt`/`validate` across 10 roots (`evidence/b1-terraform-validate.txt`).
+## ADR-09: Queue-based worker scaling (KEDA)
+- Context: worker demand tracks queued jobs (`20,000 jobs/hr`, 60 s worst case), not CPU.
+- Choice: KEDA `ScaledObject` watching Redis `LLEN jobs` (`listLength: "4"`, `min: 4 / max: 84` prod, `1 / 8` local). Status: Run locally.
+- Why: scales directly from backlog depth. Local burst scaled `1 -> 4 -> 8` and completed `32/32` jobs with 0 lost (`evidence/03b-keda-and-sigterm-drain.txt`).
+- Rejected: CPU-based HPA (bad signal for I/O-bound 60 s jobs).
+- Trade-offs: adds KEDA operator and needs FQDN Redis addresses across namespaces (`redis.<ns>.svc.cluster.local:6379`, which bit me once during setup).
+- Operational impact: paired with `RedisOldestJobAgeHigh` alert so stuck jobs show up even when depth looks small.
 
-### ADR-09: Queue-Based Worker Scaling (KEDA on Redis List Length)
-- **Context:** Worker load depends on queued jobs (`20,000 jobs/hr`, 60 s worst case), not CPU.
-- **Choice:** KEDA `ScaledObject` watching Redis `LLEN jobs` (`listLength: "4"`, `min: 4 / max: 84` in prod; `1 / 8` locally).
-- **Reason:** Scales directly on backlog instead of waiting for CPU spikes (proven `1 → 4 → 8` with `0` lost jobs in `evidence/03b-keda-and-sigterm-drain.txt`).
-- **Rejected alternatives:** Standard CPU HPA (poor proxy for I/O-bound 60 s jobs).
-- **Trade-offs:** Requires KEDA operator + FQDN Redis address across namespaces (`redis.<ns>.svc.cluster.local:6379`).
-- **Operational impact:** Pair with `RedisOldestJobAgeHigh` alert so slow poison jobs don't hide behind low queue depth.
-
-### ADR-10: Expand-and-Contract DB Migrations with CI Gate
-- **Context:** Black-box app runs migrations on boot; some are not backward-compatible; cannot rewrite app code.
-- **Choice:** Split breaking changes across separate releases (`Expand → Backfill → Validate → Switch → Contract`), enforce static SQL gate (`scripts/check-migration-compat.ps1`), and take mandatory pre-deploy backups (`scripts/pre-deploy-backup.ps1`).
-- **Reason:** Old and new pods share one database during canaries; dropping a column immediately breaks old pods (`51.65%` HTTP 500s proven in `evidence/06-migrations-breaking-contract.txt`) and makes app rollback impossible.
-- **Rejected alternatives:** Automated rollback of database schema (unsafe/lossy for dropped columns), full downtime maintenance windows for every release (violates zero-downtime goal).
-- **Trade-offs:** Requires disciplined PR review and multi-step releases for destructive DDL.
-- **Operational impact:** Failed contract rollouts recover via **forward-fix** or **restore from pre-deploy backup**, never blind app undo (`monitoring/runbooks/failed-migration.md`).
+## ADR-10: Expand/contract DB migrations + PgBouncer compatibility
+- Context: the black-box app runs migrations on startup, some are non-backward-compatible, and I cannot edit the app.
+- Choice: split breaking DDL across releases (`expand -> backfill -> validate -> switch -> contract`), block destructive SQL in CI (`scripts/check-migration-compat.ps1`), and take a pre-deploy backup (`scripts/pre-deploy-backup.ps1`). Run PgBouncer in `transaction` mode. Status: Run locally (`evidence/06-migrations-*.txt`).
+- Why: old and new pods share one database during a canary. Dropping a column with old pods alive caused `78/151` (`51.65%`) HTTP 500s and broke app rollback. With `transaction` pooling, `psycopg3` also hit `prepared statement "_pg3_0" already exists`, so I disabled client prepared statements (`prepare_threshold=None`) and added a 4-connection pool in `tests/stub/app.py`.
+- Rejected: automatic schema rollbacks (lossy for dropped columns), downtime windows on every deploy, direct app -> RDS (exhausts `max_connections` on 15x burst), and RDS Proxy (higher monthly cost).
+- Trade-offs: breaking schema changes take more than one PR, and I must verify prepared-statement handling on the real app before turning on PgBouncer `transaction` mode.
+- Operational impact: if a contract migration fails, recover by forward-fix or restore from the pre-deploy backup, never blind app undo (`monitoring/runbooks/failed-migration.md`).
