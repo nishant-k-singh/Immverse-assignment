@@ -1,0 +1,15 @@
+# Negative test fixture for EU residency precondition.
+# Intentionally places database replica and logs in us-east-1 while data_residency is "eu".
+name: invalid-eu-leak
+tier: dedicated
+ring: 1
+data_residency: eu
+namespace: tenant-invalid-eu
+slo_target: "99.95%"
+regions:
+  compute: eu-central-1
+  database: eu-central-1
+  redis: eu-central-1
+  backups: eu-central-1
+  logs: us-east-1
+  replica: us-east-1

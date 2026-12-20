@@ -1,0 +1,222 @@
+﻿=== EVIDENCE 02: BAD_RELEASE CANARY ABORT AT 5% AND AUTOMATIC ROLLBACK ===
+Timestamp: 2026-12-20T08:05:31.1444829+05:30
+Load: k6 constant-arrival-rate 30 RPS for 120s via ingress-nginx (Host: api.local)
+Fault: stub-app:v3-bad with BAD_RELEASE=true (100% HTTP 500 on canary pods only)
+
+--- Triggering BAD_RELEASE canary (stub-app:v3-bad, BAD_RELEASE=true) ---
+kubectl : error: application/strategic-merge-patch+json is not supported by argoproj.io/v1alpha1, Kind=Rollout: the 
+body of the request was in an unknown format - accepted media types include: application/json-patch+json, 
+application/merge-patch+json, application/apply-patch+yaml
+At line:47 char:1
++ kubectl patch rollout app-api -n app-local --type strategic --patch-f ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (error: applicat...pply-patch+yaml:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+--- Sampling canary weight & Rollout status every 10s ---
+[08:05:51] canary-weight=0% | phase=Healthy step=10 abort= msg=
+[08:06:02] canary-weight=0% | phase=Healthy step=10 abort= msg=
+[08:06:12] canary-weight=0% | phase=Healthy step=10 abort= msg=
+[08:06:23] canary-weight=0% | phase=Healthy step=10 abort= msg=
+[08:06:33] canary-weight=0% | phase=Healthy step=10 abort= msg=
+[08:06:44] canary-weight=0% | phase=Healthy step=10 abort= msg=
+[08:06:54] canary-weight=0% | phase=Healthy step=10 abort= msg=
+[08:07:05] canary-weight=0% | phase=Healthy step=10 abort= msg=
+[08:07:16] canary-weight=0% | phase=Healthy step=10 abort= msg=
+[08:07:27] canary-weight=0% | phase=Healthy step=10 abort= msg=
+[08:07:37] canary-weight=0% | phase=Healthy step=10 abort= msg=
+
+--- Rollout status (after abort/rollback) ---
+Name:            app-api
+Namespace:       app-local
+Status:          ✔ Healthy
+Strategy:        Canary
+  Step:          10/10
+  SetWeight:     100
+  ActualWeight:  100
+Images:          stub-app:v2 (stable)
+Replicas:
+  Desired:       3
+  Current:       3
+  Updated:       3
+  Ready:         3
+  Available:     3
+
+NAME                                 KIND         STATUS        AGE    INFO
+⟳ app-api                            Rollout      ✔ Healthy     44m    
+├──# revision:2                                                        
+│  ├──⧉ app-api-6bb7dfd7f6           ReplicaSet   ✔ Healthy     5m30s  stable
+│  │  ├──□ app-api-6bb7dfd7f6-jmvmb  Pod          ✔ Running     5m29s  ready:1/1
+│  │  ├──□ app-api-6bb7dfd7f6-qwq7h  Pod          ✔ Running     3m32s  ready:1/1
+│  │  └──□ app-api-6bb7dfd7f6-8xzwm  Pod          ✔ Running     2m44s  ready:1/1
+│  ├──α app-api-6bb7dfd7f6-2-2       AnalysisRun  ✔ Successful  4m52s  ✔ 4
+│  ├──α app-api-6bb7dfd7f6-2-5       AnalysisRun  ✔ Successful  4m17s  ✔ 4
+│  └──α app-api-6bb7dfd7f6-2-8       AnalysisRun  ✔ Successful  3m42s  ✔ 4
+└──# revision:1                                                        
+   └──⧉ app-api-d4df7c4ff            ReplicaSet   • ScaledDown  44m    
+
+--- Failed AnalysisRun exact Prometheus values ---
+Latest AnalysisRun: app-api-6bb7dfd7f6-2-8
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisRun
+metadata:
+  annotations:
+    rollout.argoproj.io/revision: "2"
+  creationTimestamp: "2026-12-20T02:33:56Z"
+  generation: 3
+  labels:
+    app.kubernetes.io/component: api
+    app.kubernetes.io/name: platform-app-api
+    platform.io/tenant: shared
+    rollout-type: Step
+    rollouts-pod-template-hash: 6bb7dfd7f6
+    step-index: "8"
+  name: app-api-6bb7dfd7f6-2-8
+  namespace: app-local
+  ownerReferences:
+  - apiVersion: argoproj.io/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: Rollout
+    name: app-api
+    uid: f046b683-8b4b-4c0d-ae2d-532e716ec89d
+  resourceVersion: "9321"
+  uid: 3eca1e6a-21d4-42a1-869d-51bbd4c2b10f
+spec:
+  args:
+  - name: namespace
+    value: app-local
+  - name: canary-hash
+    value: 6bb7dfd7f6
+  metrics:
+  - count: 2
+    failureLimit: 1
+    interval: 10s
+    name: error-rate
+    provider:
+      prometheus:
+        address: http://prometheus-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
+        authentication:
+          basicAuth: {}
+          oauth2: {}
+          sigv4: {}
+        query: |
+          sum(rate(http_requests_total{namespace="{{args.namespace}}",rollouts_pod_template_hash="{{args.canary-hash}}",status=~"5.."}[1m]))
+          /
+          clamp_min(sum(rate(http_requests_total{namespace="{{args.namespace}}",rollouts_pod_template_hash="{{args.canary-hash}}"}[1m])), 0.001)
+    successCondition: len(result) == 0 || isNaN(result[0]) || result[0] <= 0.02
+  - count: 2
+    failureLimit: 1
+    interval: 10s
+    name: p95-latency-seconds
+    provider:
+      prometheus:
+        address: http://prometheus-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
+        authentication:
+          basicAuth: {}
+          oauth2: {}
+          sigv4: {}
+        query: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_request_duration_seconds_bucket{namespace="{{args.namespace}}",rollouts_pod_template_hash="{{args.canary-hash}}"}[1m]))
+          )
+    successCondition: len(result) == 0 || isNaN(result[0]) || result[0] < 0.4
+status:
+  completedAt: "2026-12-20T02:34:06Z"
+  dryRunSummary: {}
+  metricResults:
+  - consecutiveSuccess: 2
+    count: 2
+    measurements:
+    - finishedAt: "2026-12-20T02:33:56Z"
+      phase: Successful
+      startedAt: "2026-12-20T02:33:56Z"
+      value: '[]'
+    - finishedAt: "2026-12-20T02:34:06Z"
+      phase: Successful
+      startedAt: "2026-12-20T02:34:06Z"
+      value: '[]'
+    metadata:
+      ResolvedPrometheusQuery: |
+        sum(rate(http_requests_total{namespace="app-local",rollouts_pod_template_hash="6bb7dfd7f6",status=~"5.."}[1m]))
+        /
+        clamp_min(sum(rate(http_requests_total{namespace="app-local",rollouts_pod_template_hash="6bb7dfd7f6"}[1m])), 0.001)
+    name: error-rate
+    phase: Successful
+    successful: 2
+  - consecutiveSuccess: 2
+    count: 2
+    measurements:
+    - finishedAt: "2026-12-20T02:33:56Z"
+      phase: Successful
+      startedAt: "2026-12-20T02:33:56Z"
+      value: '[0.014499999999999933]'
+    - finishedAt: "2026-12-20T02:34:06Z"
+      phase: Successful
+      startedAt: "2026-12-20T02:34:06Z"
+      value: '[0.022321428571428565]'
+    metadata:
+      ResolvedPrometheusQuery: |
+        histogram_quantile(0.95,
+          sum by (le) (rate(http_request_duration_seconds_bucket{namespace="app-local",rollouts_pod_template_hash="6bb7dfd7f6"}[1m]))
+        )
+    name: p95-latency-seconds
+    phase: Successful
+    successful: 2
+  phase: Successful
+  runSummary:
+    count: 2
+    successful: 2
+  startedAt: "2026-12-20T02:33:56Z"
+
+--- Undo bad rollout back to healthy revision (stub-app:v2) ---
+rollout 'app-api' undo
+After undo: phase=Paused weight=5
+
+
+--- k6 raw output (note: only ~5% canary slice sees 500s before abort!) ---
+time="2026-12-20T08:05:55+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+At line:4 char:3
++   & k6 run --quiet --env RATE=30 --env DURATION=120s --summary-trend- ...
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (time="2026-12-2...equest timeout":String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+
+  Γûê THRESHOLDS 
+
+    http_req_duration
+    Γ£ô 'p(95)<400' p(95)=25.82ms
+
+
+  Γûê TOTAL RESULTS 
+
+    checks_total.......: 3594   29.950477/s
+    checks_succeeded...: 99.97% 3593 out of 3594
+    checks_failed......: 0.02%  1 out of 3594
+
+    Γ£ù status 200
+      Γå│  99% ΓÇö Γ£ô 3593 / Γ£ù 1
+
+    HTTP
+    http_req_duration..............: avg=16.28ms min=1.83ms med=4.57ms max=2s    p(90)=15ms    p(95)=25.82ms p(99)=273.88ms
+      { expected_response:true }...: avg=15.73ms min=1.83ms med=4.57ms max=1.57s p(90)=14.95ms p(95)=25.69ms p(99)=264.26ms
+    http_req_failed................: 0.02%  1 out of 3594
+    http_reqs......................: 3594   29.950477/s
+
+    EXECUTION
+    dropped_iterations.............: 7      0.058334/s
+    iteration_duration.............: avg=16.53ms min=1.83ms med=4.6ms  max=2s    p(90)=15.16ms p(95)=26.66ms p(99)=277.03ms
+    iterations.....................: 3594   29.950477/s
+    vus............................: 0      min=0         max=20
+    vus_max........................: 25     min=20        max=25
+
+    NETWORK
+    data_received..................: 769 kB 6.4 kB/s
+    data_sent......................: 234 kB 1.9 kB/s
+
+
+

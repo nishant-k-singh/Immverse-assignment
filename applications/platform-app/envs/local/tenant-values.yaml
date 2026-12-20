@@ -1,0 +1,79 @@
+# Lean local dedicated-tenant override (reuses app-local Postgres/PgBouncer/Redis
+# to fit inside the 3.83 GiB Docker Desktop VM).
+# On AWS, each dedicated tenant gets its own RDS, ElastiCache, and Secrets Manager
+# secret via infrastructure/modules/data + ExternalSecret.
+
+environment: local
+tenant: PLACEHOLDER
+
+image:
+  repository: stub-app
+  tag: v1
+  digest: ""
+  version: "stub-v1"
+  pullPolicy: Never
+
+api:
+  enabled: true
+  replicas: 1
+  minAvailable: 0
+  hpa:
+    enabled: false
+  resources:
+    requests:
+      cpu: 30m
+      memory: 48Mi
+    limits:
+      memory: 128Mi
+  terminationGracePeriodSeconds: 30
+  preStopSleepSeconds: 5
+  service:
+    type: ClusterIP
+    port: 80
+    nodePort: null
+  ingress:
+    enabled: false
+  canary:
+    pauseSeconds: 15
+    progressDeadlineSeconds: 90
+    trafficRouting:
+      enabled: false
+    analysis:
+      enabled: true
+      prometheusAddress: http://prometheus-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
+      errorRateThreshold: 0.02
+      p95LatencySecondsThreshold: 0.4
+      interval: 10s
+      count: 2
+      failureLimit: 1
+  extraEnv:
+    - name: MODE
+      value: api
+    - name: BAD_RELEASE
+      value: "false"
+    - name: ERROR_RATE
+      value: "0.0"
+
+worker:
+  enabled: false
+
+serviceMonitor:
+  enabled: true
+  interval: 10s
+  scrapeTimeout: 5s
+
+topologySpread:
+  enabled: false
+
+config:
+  redisHost: redis.app-local.svc.cluster.local
+  redisPort: "6379"
+  existingSecretName: local-app-secrets
+  databaseUrlSecretKey: database-url
+  redisUrlSecretKey: redis-url
+
+externalSecrets:
+  enabled: false
+
+localDependencies:
+  enabled: false

@@ -1,0 +1,133 @@
+# Production-grade defaults (AWS design target).
+# Environment overrides live under envs/{local,dev,staging,prod}/values.yaml.
+
+environment: prod
+tenant: shared
+
+# Black-box container image contract.
+# In CI/CD promotion, `image.digest` (sha256:...) is set and promoted unchanged
+# through dev -> staging -> prod. Never use mutable `latest` tags.
+image:
+  repository: REPLACE_WITH_ECR_REPO/blackbox-app
+  tag: ""
+  digest: ""
+  version: "1.0.0"
+  pullPolicy: IfNotPresent
+
+api:
+  enabled: true
+  port: 8080
+  # Design target for 150 RPS baseline (20+ pods at peak 2,250 RPS; see docs/capacity-planning.md).
+  replicas: 4
+  minAvailable: 3
+  hpa:
+    enabled: true
+    minReplicas: 4
+    maxReplicas: 24
+    targetCPUUtilizationPercentage: 60
+    scaleUpStabilizationSeconds: 0
+    scaleDownStabilizationSeconds: 300
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  terminationGracePeriodSeconds: 45
+  preStopSleepSeconds: 10
+  service:
+    type: ClusterIP
+    port: 80
+    nodePort: null
+  ingress:
+    enabled: true
+    className: alb
+    host: api.example.com
+    annotations:
+      alb.ingress.kubernetes.io/scheme: internet-facing
+      alb.ingress.kubernetes.io/target-type: ip
+      alb.ingress.kubernetes.io/healthcheck-path: /readyz
+      alb.ingress.kubernetes.io/deregistration-delay.timeout_seconds: "30"
+  # Argo Rollouts canary traffic progression (AWS uses ALB weighted target groups).
+  canary:
+    pauseSeconds: 30
+    progressDeadlineSeconds: 180
+    trafficRouting:
+      enabled: false
+      provider: alb
+    analysis:
+      enabled: true
+      prometheusAddress: http://prometheus-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
+      errorRateThreshold: 0.02
+      p95LatencySecondsThreshold: 0.4
+      interval: 15s
+      count: 3
+      failureLimit: 1
+  extraEnv: []
+
+worker:
+  enabled: true
+  metricsPort: 8081
+  replicas: 4
+  minAvailable: 1
+  # Must exceed max job runtime (60s) + shutdown buffer.
+  terminationGracePeriodSeconds: 90
+  preStopSleepSeconds: 5
+  queueName: jobs
+  keda:
+    enabled: true
+    minReplicaCount: 4
+    # Design target: 20,000 jobs/hr * 60s = 333 concurrent jobs / 4 concurrency = ~83 workers.
+    maxReplicaCount: 84
+    listLength: "4"
+    cooldownPeriod: 300
+    pollingInterval: 15
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  extraEnv: []
+
+serviceMonitor:
+  enabled: true
+  interval: 10s
+  scrapeTimeout: 5s
+
+# Spread pods across AZs on EKS (DoNotSchedule); relaxed locally on 1-node kind.
+topologySpread:
+  enabled: true
+  whenUnsatisfiable: DoNotSchedule
+
+# External database/Redis connection settings (used on AWS; overridden locally).
+config:
+  redisHost: ""
+  redisPort: "6379"
+  databaseUrlSecretKey: database-url
+  redisUrlSecretKey: redis-url
+  existingSecretName: app-secrets
+
+# AWS Secrets Manager integration via External Secrets Operator.
+externalSecrets:
+  enabled: true
+  secretStoreName: aws-secrets-manager
+  remoteSecretName: platform/prod/app
+
+# In-cluster Postgres, Redis, and PgBouncer — strictly for local kind only.
+localDependencies:
+  enabled: false
+  postgres:
+    image: postgres:16-alpine
+    database: appdb
+    user: appuser
+    password: localdevpassword
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.23.1-p3
+    maxClientConn: 200
+    defaultPoolSize: 20
+  redis:
+    image: redis:7-alpine
+
+networkPolicy:
+  enabled: false

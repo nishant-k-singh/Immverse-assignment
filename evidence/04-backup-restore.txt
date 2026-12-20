@@ -1,0 +1,53 @@
+﻿=== EVIDENCE 04: POSTGRESQL BACKUP & RESTORE (DISPOSABLE DATABASE) ===
+Timestamp: 2026-12-20T08:30:41.4454169+05:30
+
+--- Source DB before backup ---
+kubectl : NOTICE:  relation "backup_verification_marker" already exists, skipping
+At C:\Users\nisha\.gemini\antigravity\scratch\cloud-agnostic-deployment-platform\scripts\test-backup-restore.ps1:18 
+char:1
++ kubectl exec -n $ns postgres-0 -- psql -U appuser -d appdb -c "
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (NOTICE:  relati...xists, skipping:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+CREATE TABLE
+INSERT 0 1
+Source stub_job_results rows: 34
+Source backup_verification_marker rows: 3
+
+--- pg_dump completed ---
+File: evidence/appdb-backup.sql | Size: 12288 bytes | Duration: 1.33s
+
+--- Restore into disposable database 'appdb_restore_test' ---
+DROP DATABASE
+kubectl : NOTICE:  database "appdb_restore_test" does not exist, skipping
+At C:\Users\nisha\.gemini\antigravity\scratch\cloud-agnostic-deployment-platform\scripts\test-backup-restore.ps1:45 
+char:1
++ kubectl exec -n $ns postgres-0 -- psql -U appuser -d postgres -c "DRO ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (NOTICE:  databa...exist, skipping:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+CREATE DATABASE
+First restore into 'appdb_restore_test' completed in 0.89s
+
+--- Simulate data loss inside 'appdb_restore_test' ---
+TRUNCATE TABLE
+After TRUNCATE, stub_job_results rows in appdb_restore_test : 0
+Recovery restore completed in 0.7s
+
+--- Verification ---
+Restored stub_job_results rows: 34 (expected: 34)
+Restored backup_verification_marker rows: 3 (expected: 3)
+        job_id        | worker_version | duration_ms 
+----------------------+----------------+-------------
+ sigterm-drain-082709 | stub-v2        |       12000
+ keda-burst-2-082634  | stub-v2        |        2500
+ keda-burst-3-082634  | stub-v2        |        2500
+ keda-burst-4-082635  | stub-v2        |        2500
+ keda-burst-5-082635  | stub-v2        |        2500
+(5 rows)
+
+RESULT: PASS (exact row-count match after destroy & restore)
+DROP DATABASE
+Disposable DB 'appdb_restore_test' dropped cleanly; source DB 'appdb' untouched.

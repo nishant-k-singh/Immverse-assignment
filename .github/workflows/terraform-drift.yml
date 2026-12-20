@@ -1,0 +1,58 @@
+# Scheduled infrastructure drift detection (Written and validated only — NOT executed on GitHub).
+# Runs `terraform plan -detailed-exitcode` using read-only AWS OIDC role.
+# Exit code 0 = no drift, 1 = error, 2 = drift detected (fails job to alert team).
+
+name: Terraform Drift Detection
+
+on:
+  schedule:
+    - cron: "0 6 * * *"   # Daily at 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: eu-central-1
+  TF_DIR: infrastructure/environments/aws
+
+jobs:
+  drift-check:
+    name: Detect AWS Infrastructure Drift
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.15.8"
+
+      - name: Configure AWS credentials via OIDC (read-only/plan role)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_TF_PLAN_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Terraform Init & Validate
+        run: |
+          terraform -chdir="${TF_DIR}" init -input=false
+          terraform -chdir="${TF_DIR}" validate
+
+      - name: Terraform Plan (fail on exit code 2 = drift detected)
+        id: plan
+        run: |
+          set +e
+          terraform -chdir="${TF_DIR}" plan -detailed-exitcode -input=false -no-color > plan.txt 2>&1
+          EXIT_CODE=$?
+          set -e
+          cat plan.txt
+          if [ "$EXIT_CODE" -eq 0 ]; then
+            echo "No infrastructure drift detected."
+          elif [ "$EXIT_CODE" -eq 2 ]; then
+            echo "::error::Terraform drift detected in ${TF_DIR}! Review plan output."
+            exit 2
+          else
+            echo "::error::Terraform plan failed with exit code ${EXIT_CODE}."
+            exit "$EXIT_CODE"
+          fi

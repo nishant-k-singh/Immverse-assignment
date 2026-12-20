@@ -1,0 +1,38 @@
+﻿=== EVIDENCE 06B: BREAKING CONTRACT MIGRATION (v1 STILL RUNNING -> HTTP 500!) ===
+Timestamp: 2026-12-20T09:17:30.8481035+05:30
+
+--- Startup migration logs from api-v3 ---
+
+--- Direct check right after v3 dropped customer_name ---
+api-v1 (old pod hitting contracted DB): Error from server (NotFound): pods "api-v1" not found
+api-v3 (new pod hitting contracted DB): Error from server (NotFound): pods "api-v3" not found
+
+--- k6 mixed load (15 RPS, 15s) across v1 (broken) + v3 (ok) ---
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 226     15.06158/s
+    checks_succeeded...: 0.00%   0 out of 226
+    checks_failed......: 100.00% 226 out of 226
+
+    ✗ status 200
+      ↳  0% — ✓ 0 / ✗ 226
+
+    HTTP
+    http_req_duration....: avg=52.41ms min=514.4µs med=6.27ms max=1.38s p(90)=71.96ms p(95)=267.76ms p(99)=971.83ms
+    http_req_failed......: 100.00% 226 out of 226
+    http_reqs............: 226     15.06158/s
+
+    EXECUTION
+    iteration_duration...: avg=54.81ms min=983.8µs med=6.37ms max=1.39s p(90)=72.71ms p(95)=323.13ms p(99)=977.33ms
+    iterations...........: 226     15.06158/s
+    vus..................: 0       min=0          max=7 
+    vus_max..............: 15      min=15         max=15
+
+    NETWORK
+    data_received........: 78 kB   5.2 kB/s
+    data_sent............: 18 kB   1.2 kB/s
+
+
+

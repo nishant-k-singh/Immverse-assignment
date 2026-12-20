@@ -1,0 +1,55 @@
+# Lean Prometheus stack values for local kind.
+# Keeps ServiceMonitor and PrometheusRule CRDs so local manifests match AWS.
+# Short scrape interval (10s) ensures Argo Rollouts canary AnalysisRuns see fresh
+# error-rate and p95 latency samples within each canary pause window.
+
+alertmanager:
+  enabled: false
+
+grafana:
+  enabled: false
+
+kubeEtcd:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+nodeExporter:
+  enabled: false
+
+kubeStateMetrics:
+  enabled: false
+
+prometheus:
+  service:
+    type: NodePort
+    nodePort: 30090
+  prometheusSpec:
+    # Allow scraping ServiceMonitors in any namespace, regardless of Helm release label.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    scrapeInterval: 10s
+    evaluationInterval: 10s
+    retention: 2h
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        memory: 448Mi
+
+prometheusOperator:
+  admissionWebhooks:
+    enabled: false
+  tls:
+    enabled: false
+  resources:
+    requests:
+      cpu: 25m
+      memory: 64Mi
+    limits:
+      memory: 160Mi

@@ -1,0 +1,110 @@
+# Argo CD Applications for dev, staging, and prod promotion stages on the single cluster.
+# Uses ignoreDifferences so Argo CD never fights HPA (Rollout.spec.replicas) or
+# Argo Rollouts (Service.spec.selector) while keeping image.digest strictly synced from Git.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: platform-app-dev
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/example-org/cloud-agnostic-deployment-platform.git
+    targetRevision: main
+    path: applications/platform-app
+    helm:
+      valueFiles:
+        - envs/dev/values.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: app-dev
+  ignoreDifferences:
+    - group: argoproj.io
+      kind: Rollout
+      jsonPointers:
+        - /spec/replicas
+    - group: ""
+      kind: Service
+      jsonPointers:
+        - /spec/selector
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - RespectIgnoreDifferences=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: platform-app-staging
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/example-org/cloud-agnostic-deployment-platform.git
+    targetRevision: main
+    path: applications/platform-app
+    helm:
+      valueFiles:
+        - envs/staging/values.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: app-staging
+  ignoreDifferences:
+    - group: argoproj.io
+      kind: Rollout
+      jsonPointers:
+        - /spec/replicas
+    - group: ""
+      kind: Service
+      jsonPointers:
+        - /spec/selector
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - RespectIgnoreDifferences=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: platform-app-prod
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/example-org/cloud-agnostic-deployment-platform.git
+    targetRevision: main
+    path: applications/platform-app
+    helm:
+      valueFiles:
+        - envs/prod/values.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: app-prod
+  ignoreDifferences:
+    - group: argoproj.io
+      kind: Rollout
+      jsonPointers:
+        - /spec/replicas
+    - group: ""
+      kind: Service
+      jsonPointers:
+        - /spec/selector
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - RespectIgnoreDifferences=true

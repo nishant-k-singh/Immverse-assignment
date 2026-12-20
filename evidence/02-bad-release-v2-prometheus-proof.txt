@@ -1,0 +1,5 @@
+﻿=== EXACT PROMETHEUS BREAKDOWN FOR EVIDENCE 02 (V2) ===
+Query: sum by (rollouts_pod_template_hash,version,status)(increase(http_requests_total[5m]))
+{"status":"success","data":{"resultType":"vector","result":[{"metric":{"rollouts_pod_template_hash":"d4df7c4ff","status":"200","version":"stub-v1"},"value":[1797736406.123,"967.6388154766482"]},{"metric":{"rollouts_pod_template_hash":"d4df7c4ff","status":"202","version":"stub-v1"},"value":[1797736406.123,"0"]},{"metric":{"rollouts_pod_template_hash":"6bb7dfd7f6","status":"200","version":"stub-v1"},"value":[1797736406.123,"8768.448832916376"]},{"metric":{"rollouts_pod_template_hash":"6789d5bc56","status":"500","version":"stub-v3-bad"},"value":[1797736406.123,"50"]}]}}
+
+Interpretation: Exactly 50 HTTP 500s reached canary hash 6789d5bc56 (stub-v3-bad), i.e., ~5.5% of the ~30s @ 30 RPS canary window (1.56% of the full 110s test). Zero 500s hit stable pods. Remaining failures in k6 (295/3202) occurred during 08:41:14-08:41:26 while canary-weight=0% and Docker VM CPU spiked to 347%-379%.

@@ -1,0 +1,47 @@
+﻿=== EVIDENCE 06B: BREAKING CONTRACT MIGRATION (v1 STILL RUNNING -> HTTP 500!) ===
+Timestamp: 2026-12-20T09:36:41.5052489+05:30
+tar: removing leading '/' from member names
+
+--- Startup migration logs from api-v3 ---
+
+[api:mig-v3-contract] migration already applied: v1/001_init.sql
+[api:mig-v3-contract] migration already applied: v2_expand/002_expand_add_full_name.sql
+[api:mig-v3-contract] applying startup migration: v3_contract/003_contract_drop_customer_name.sql
+[api:mig-v3-contract] applied startup migration: v3_contract/003_contract_drop_customer_name.sql
+
+
+
+--- Direct check right after v3 dropped customer_name ---
+api-v1 (old pod hitting contracted DB): 500 {"error": "column \"customer_name\" does not exist\nLINE 1: SELECT id, customer_name, amount_cents FROM orders_demo ORDE...\n                   ^", "version": "mig-v1", "schema": "v1"}
+api-v3 (new pod hitting contracted DB): 200 {"version": "mig-v3-contract", "schema": "v3", "count": 3, "rows": [{"id": 1, "name": "Alice", "amount_cents": 1500}, {"id": 2, "name": "Bob", "amount_cents": 2900}, {"id": 3, "name": "Carol", "amount_cents": 4200}]}
+
+--- k6 mixed load (10 RPS, 15s) across v1 (broken) + v3 (ok) ---
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 151    10.062825/s
+    checks_succeeded...: 48.34% 73 out of 151
+    checks_failed......: 51.65% 78 out of 151
+
+    ✗ status 200
+      ↳  48% — ✓ 73 / ✗ 78
+
+    HTTP
+    http_req_duration..............: avg=17.12ms min=2.32ms med=9.66ms  max=79.55ms p(90)=30.81ms p(95)=43.63ms p(99)=69.35ms
+      { expected_response:true }...: avg=5.08ms  min=2.32ms med=4.36ms  max=36.85ms p(90)=5.87ms  p(95)=7.56ms  p(99)=17.53ms
+    http_req_failed................: 51.65% 78 out of 151
+    http_reqs......................: 151    10.062825/s
+
+    EXECUTION
+    iteration_duration.............: avg=17.44ms min=2.32ms med=10.79ms max=80.47ms p(90)=32.03ms p(95)=44.39ms p(99)=76.52ms
+    iterations.....................: 151    10.062825/s
+    vus............................: 0      min=0         max=0 
+    vus_max........................: 15     min=15        max=15
+
+    NETWORK
+    data_received..................: 52 kB  3.4 kB/s
+    data_sent......................: 12 kB  805 B/s
+
+
+

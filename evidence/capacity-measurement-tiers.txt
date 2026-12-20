@@ -1,0 +1,245 @@
+﻿=== SINGLE-POD TIERED CAPACITY MEASUREMENT (Python stub, request_queue_size=5 default, kind) ===
+Timestamp: 2026-12-20T07:52:26.9247731+05:30
+
+--- TIER: 10 RPS for 12s ---
+k6.exe : time="2026-12-20T07:52:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": 
+request timeout"
+At line:23 char:3
++   & k6 run --quiet --env RATE=$r --env DURATION=12s "$repo\tests\load ...
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (time="2026-12-2...equest timeout":String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+time="2026-12-20T07:52:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:52:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:52:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:52:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:52:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:52:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:52:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:52:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:52:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:52:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:52:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+
+
+  █ THRESHOLDS 
+
+    http_req_duration
+    ✗ 'p(95)<400' p(95)=2.52s
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 114     7.798572/s
+    checks_succeeded...: 0.00%   0 out of 114
+    checks_failed......: 100.00% 114 out of 114
+
+    ✗ status 200
+      ↳  0% — ✓ 0 / ✗ 114
+
+    HTTP
+    http_req_duration....: avg=653.39ms min=1.11ms med=332.73ms max=3.57s p(90)=2s    p(95)=2.52s
+    http_req_failed......: 100.00% 114 out of 114
+    http_reqs............: 114     7.798572/s
+
+    EXECUTION
+    dropped_iterations...: 8       0.547268/s
+    iteration_duration...: avg=783.6ms  min=1.11ms med=332.77ms max=5.11s p(90)=2.82s p(95)=2.82s
+    iterations...........: 114     7.798572/s
+    vus..................: 12      min=0          max=16
+    vus_max..............: 21      min=20         max=21
+
+    NETWORK
+    data_received........: 35 kB   2.4 kB/s
+    data_sent............: 7.3 kB  503 B/s
+
+
+
+time="2026-12-20T07:52:55+05:30" level=error msg="thresholds on metrics 'http_req_duration' have been crossed"
+kubectl top:
+kubectl : error: Metrics not available for pod app-local/app-api-d4df7c4ff-v7vcw, age: 3m11.839695s
+At line:25 char:3
++   kubectl top pod -n app-local -l app.kubernetes.io/component=api --n ...
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (error: Metrics ...e: 3m11.839695s:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+--- TIER: 20 RPS for 12s ---
+
+
+  █ THRESHOLDS 
+
+    http_req_duration
+    ✓ 'p(95)<400' p(95)=6.4ms
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 240     20.001519/s
+    checks_succeeded...: 0.00%   0 out of 240
+    checks_failed......: 100.00% 240 out of 240
+
+    ✗ status 200
+      ↳  0% — ✓ 0 / ✗ 240
+
+    HTTP
+    http_req_duration....: avg=2.41ms min=517.59µs med=1.8ms  max=15.59ms p(90)=4.64ms p(95)=6.4ms 
+    http_req_failed......: 100.00% 240 out of 240
+    http_reqs............: 240     20.001519/s
+
+    EXECUTION
+    iteration_duration...: avg=2.72ms min=517.7µs  med=1.81ms max=31.43ms p(90)=5.73ms p(95)=8.16ms
+    iterations...........: 240     20.001519/s
+    vus..................: 0       min=0          max=0 
+    vus_max..............: 20      min=20         max=20
+
+    NETWORK
+    data_received........: 83 kB   6.9 kB/s
+    data_sent............: 16 kB   1.3 kB/s
+
+
+
+kubectl top:
+kubectl : error: Metrics not available for pod app-local/app-api-d4df7c4ff-v7vcw, age: 3m26.6760618s
+At line:25 char:3
++   kubectl top pod -n app-local -l app.kubernetes.io/component=api --n ...
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (error: Metrics ...: 3m26.6760618s:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+--- TIER: 30 RPS for 12s ---
+
+
+  █ THRESHOLDS 
+
+    http_req_duration
+    ✓ 'p(95)<400' p(95)=5.14ms
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 360     30.001666/s
+    checks_succeeded...: 0.00%   0 out of 360
+    checks_failed......: 100.00% 360 out of 360
+
+    ✗ status 200
+      ↳  0% — ✓ 0 / ✗ 360
+
+    HTTP
+    http_req_duration....: avg=2.36ms min=513.29µs med=1.85ms max=15.92ms p(90)=3.44ms p(95)=5.14ms
+    http_req_failed......: 100.00% 360 out of 360
+    http_reqs............: 360     30.001666/s
+
+    EXECUTION
+    iteration_duration...: avg=2.58ms min=513.4µs  med=1.86ms max=26.31ms p(90)=3.5ms  p(95)=6.65ms
+    iterations...........: 360     30.001666/s
+    vus..................: 0       min=0          max=0 
+    vus_max..............: 20      min=20         max=20
+
+    NETWORK
+    data_received........: 124 kB  10 kB/s
+    data_sent............: 23 kB   2.0 kB/s
+
+
+
+kubectl top:
+app-api-d4df7c4ff-v7vcw   7m    32Mi   
+
+--- TIER: 40 RPS for 12s ---
+
+
+  █ THRESHOLDS 
+
+    http_req_duration
+    ✗ 'p(95)<400' p(95)=734.52ms
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 469    39.087716/s
+    checks_succeeded...: 40.51% 190 out of 469
+    checks_failed......: 59.48% 279 out of 469
+
+    ✗ status 200
+      ↳  40% — ✓ 190 / ✗ 279
+
+    HTTP
+    http_req_duration..............: avg=100.06ms min=0s     med=3.68ms  max=1.67s p(90)=337.22ms p(95)=734.52ms
+      { expected_response:true }...: avg=242.5ms  min=2.89ms med=47.79ms max=1.67s p(90)=871.4ms  p(95)=1.19s   
+    http_req_failed................: 59.48% 279 out of 469
+    http_reqs......................: 469    39.087716/s
+
+    EXECUTION
+    dropped_iterations.............: 11     0.916769/s
+    iteration_duration.............: avg=100.32ms min=896µs  med=3.74ms  max=1.67s p(90)=337.68ms p(95)=734.61ms
+    iterations.....................: 469    39.087716/s
+    vus............................: 0      min=0          max=26
+    vus_max........................: 31     min=20         max=31
+
+    NETWORK
+    data_received..................: 137 kB 11 kB/s
+    data_sent......................: 31 kB  2.5 kB/s
+
+
+
+k6.exe : time="2026-12-20T07:53:40+05:30" level=error msg="thresholds on metrics 'http_req_duration' have been crossed"
+At line:23 char:3
++   & k6 run --quiet --env RATE=$r --env DURATION=12s "$repo\tests\load ...
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (time="2026-12-2...e been crossed":String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+kubectl top:
+app-api-d4df7c4ff-v7vcw   2m    32Mi   
+
+--- TIER: 60 RPS for 12s ---
+
+
+  █ THRESHOLDS 
+
+    http_req_duration
+    ✓ 'p(95)<400' p(95)=51.68ms
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 721     59.946556/s
+    checks_succeeded...: 100.00% 721 out of 721
+    checks_failed......: 0.00%   0 out of 721
+
+    ✓ status 200
+
+    HTTP
+    http_req_duration..............: avg=26.68ms min=2.54ms med=43.58ms max=61.61ms p(90)=49.48ms p(95)=51.68ms
+      { expected_response:true }...: avg=26.68ms min=2.54ms med=43.58ms max=61.61ms p(90)=49.48ms p(95)=51.68ms
+    http_req_failed................: 0.00%  0 out of 721
+    http_reqs......................: 721    59.946556/s
+
+    EXECUTION
+    iteration_duration.............: avg=26.84ms min=2.54ms med=43.66ms max=61.61ms p(90)=49.74ms p(95)=51.69ms
+    iterations.....................: 721    59.946556/s
+    vus............................: 2      min=0        max=2 
+    vus_max........................: 20     min=20       max=20
+
+    NETWORK
+    data_received..................: 154 kB 13 kB/s
+    data_sent......................: 47 kB  3.9 kB/s
+
+
+
+kubectl top:
+app-api-d4df7c4ff-v7vcw   73m   36Mi   

@@ -1,0 +1,40 @@
+# Pipeline promotion stage 3: prod (namespace: app-prod on the single AWS cluster).
+# Design target for 150 RPS baseline -> 2,250 RPS peak (15x) and 20,000 jobs/hr.
+
+environment: prod
+tenant: shared
+
+api:
+  replicas: 4
+  minAvailable: 3
+  hpa:
+    minReplicas: 4
+    maxReplicas: 24
+    targetCPUUtilizationPercentage: 60
+    scaleUpStabilizationSeconds: 0
+    scaleDownStabilizationSeconds: 300
+  ingress:
+    enabled: true
+    host: api.example.com
+  canary:
+    pauseSeconds: 60
+    trafficRouting:
+      enabled: true
+      provider: alb
+
+worker:
+  replicas: 4
+  minAvailable: 2
+  terminationGracePeriodSeconds: 90
+  keda:
+    minReplicaCount: 4
+    maxReplicaCount: 84
+    listLength: "4"
+    cooldownPeriod: 300
+
+externalSecrets:
+  enabled: true
+  remoteSecretName: platform/prod/app
+
+networkPolicy:
+  enabled: true

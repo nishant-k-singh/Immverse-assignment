@@ -1,0 +1,39 @@
+﻿=== EVIDENCE 06D: ROLLBACK AFTER EXPAND vs CONTRACT + RECOVERY PATHS ===
+Timestamp: 2026-12-20T09:37:06.6489422+05:30
+
+--- Part 1: Rollback AFTER CONTRACT (schema has dropped customer_name) ---
+Rolling back to api-v1 (RUN_MIGRATIONS_ON_STARTUP=false): 500 {"error": "column \"customer_name\" does not exist\nLINE 1: SELECT id, customer_name, amount_cents FROM orders_demo ORDE...\n                   ^", "version": "mig-v1", "schema": "v1"}
+
+--- Recovery A: Forward-fix (route traffic to api-v3) ---
+Forward-fix api-v3: 200 {"version": "mig-v3-contract", "schema": "v3", "count": 3, "rows": [{"id": 1, "name": "Alice", "amount_cents": 1500}, {"id": 2, "name": "Bob", "amount_cents": 2900}, {"id": 3, "name": "Carol", "amount_cents": 4200}]}
+
+--- Recovery B: Restore pre-contract backup into disposable DB (proves v1 schema returns!) ---
+DROP DATABASE
+kubectl : NOTICE:  database "appdb_mig_restore_test" does not exist, skipping
+At C:\Users\nisha\.gemini\antigravity\scratch\cloud-agnostic-deployment-platform\scripts\test-migrations.ps1:219 char:1
++ kubectl exec -n app-local postgres-0 -- psql -U appuser -d postgres - ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (NOTICE:  databa...exist, skipping:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+CREATE DATABASE
+Restored schema columns (disposable DB 'appdb_mig_restore_test'):
+  column_name  | is_nullable 
+---------------+-------------
+ id            | NO
+ customer_name | NO
+ amount_cents  | NO
+ created_at    | NO
+ full_name     | YES
+(5 rows)
+
+ id | customer_name | full_name | amount_cents 
+----+---------------+-----------+--------------
+  1 | Alice         |           |         1500
+  2 | Bob           |           |         2900
+  3 | Carol         |           |         4200
+(3 rows)
+
+
+--- Part 2: Rollback AFTER EXPAND (nullable full_name added, customer_name still present) ---
+After rolling back from v2 -> v1 (expand schema still intact): Error from server (NotFound): pods "api-v1" not found

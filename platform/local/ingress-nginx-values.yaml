@@ -1,0 +1,45 @@
+# Lean ingress-nginx values for local kind (4-CPU / 3.83 GiB Docker Desktop VM).
+# Tuned for zero-downtime reloads during Argo Rollouts canary weight changes.
+controller:
+  service:
+    type: NodePort
+    nodePorts:
+      http: 30080
+      https: 30443
+    externalTrafficPolicy: Local
+  admissionWebhooks:
+    enabled: false
+  metrics:
+    enabled: false
+  watchIngressWithoutClass: true
+  nodeSelector:
+    kubernetes.io/os: linux
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      memory: 384Mi
+  # Avoid false controller restarts during brief laptop VM CPU spikes.
+  livenessProbe:
+    timeoutSeconds: 5
+    failureThreshold: 5
+    periodSeconds: 10
+  readinessProbe:
+    timeoutSeconds: 5
+    failureThreshold: 5
+    periodSeconds: 10
+  config:
+    # Keep worker count modest on a 4-CPU shared VM.
+    worker-processes: "2"
+    # Let old nginx workers finish in-flight requests cleanly on config reload.
+    worker-shutdown-timeout: "30s"
+    # Retry idempotent requests if an upstream pod is mid-drain/reloading.
+    proxy-next-upstream: "error timeout http_502 http_503 http_504"
+    proxy-next-upstream-tries: "3"
+    # Keep connections warm to cut TCP overhead under load.
+    upstream-keepalive-connections: "32"
+    keep-alive-requests: "10000"
+    proxy-connect-timeout: "5"
+    proxy-read-timeout: "15"
+    proxy-send-timeout: "15"

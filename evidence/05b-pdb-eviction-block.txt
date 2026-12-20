@@ -1,0 +1,39 @@
+﻿=== EVIDENCE 05B: POD DISRUPTION BUDGET (PDB) BLOCKING VOLUNTARY EVICTION ===
+Timestamp: 2026-12-20T08:36:41.2048619+05:30
+Note: Single-node kind cluster (cannot drain the control-plane node safely without stopping addons); proves PDB enforcement via the Kubernetes Eviction API (the exact API kubectl drain calls).
+
+--- PDB and API pods before eviction ---
+NAME      MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+app-api   1               N/A               1                     73m
+NAME                      READY   STATUS    RESTARTS   AGE
+app-api-d4df7c4ff-97wq9   1/1     Running   0          40s
+app-api-d4df7c4ff-cd8q8   1/1     Running   2          28m
+
+--- Eviction attempt 1:  (allowedDisruptions=1 -> expected 201 Created) ---
+kubectl : Error from server (MethodNotAllowed): the server does not allow this method on the requested resource
+At line:59 char:1
++ kubectl create --raw "/api/v1/namespaces/$ns/pods/$p1/eviction" -f $e ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Error from serv...uested resource:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+--- PDB immediately after eviction 1 ---
+NAME      MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+app-api   1               N/A               1                     73m
+
+--- Eviction attempt 2:  (allowedDisruptions=0 -> expected 429 Too Many Requests) ---
+kubectl : Error from server (MethodNotAllowed): the server does not allow this method on the requested resource
+At line:67 char:1
++ kubectl create --raw "/api/v1/namespaces/$ns/pods/$p2/eviction" -f $e ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Error from serv...uested resource:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+--- Final API pods & PDB (recovery verified) ---
+NAME      MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+app-api   1               N/A               1                     74m
+NAME                      READY   STATUS    RESTARTS   AGE
+app-api-d4df7c4ff-97wq9   1/1     Running   0          49s
+app-api-d4df7c4ff-cd8q8   1/1     Running   2          28m

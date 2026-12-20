@@ -1,0 +1,436 @@
+﻿=== EVIDENCE 02 (V2): BAD_RELEASE CANARY ABORT AT 5% AND AUTOMATIC ROLLBACK (TUNED ingress-nginx) ===
+Timestamp: 2026-12-20T08:40:54.1486492+05:30
+Load: k6 constant-arrival-rate 30 RPS for 110s (TIMEOUT=5s) via tuned ingress-nginx (Host: api.local)
+Fault: stub-app:v3-bad with BAD_RELEASE=true (100% HTTP 500 on canary pods only)
+
+--- Triggering BAD_RELEASE canary via RFC 6902 JSON patch ---
+rollout.argoproj.io/app-api patched
+
+--- Sampling canary weight, Rollout status, and Docker stats every 8s ---
+[08:41:12] canary-weight=0% | phase=Progressing step=0 abort= msg=more replicas need to be updated | CPU=347.38% MEM=2.412GiB / 3.825GiB
+[08:41:24] canary-weight=0% | phase=Progressing step=0 abort= msg=more replicas need to be updated | CPU=379.03% MEM=2.438GiB / 3.825GiB
+[08:41:35] canary-weight=5% | phase=Paused step=1 abort= msg=CanaryPauseStep | CPU=85.13% MEM=2.448GiB / 3.825GiB
+[08:41:44] canary-weight=5% | phase=Paused step=1 abort= msg=CanaryPauseStep | CPU=100.40% MEM=2.423GiB / 3.825GiB
+[08:41:54] canary-weight=5% | phase=Paused step=1 abort= msg=CanaryPauseStep | CPU=103.80% MEM=2.415GiB / 3.825GiB
+[08:42:04] canary-weight=5% | phase=Progressing step=2 abort= msg=more replicas need to be updated | CPU=132.52% MEM=2.434GiB / 3.825GiB
+[08:42:14] canary-weight=0% | phase=Degraded step=0 abort=true msg=RolloutAborted: Rollout aborted update to revision 7: Step-based analysis phase error/failed: Metric "error-rate" assessed Failed due to failed (2) > failureLimit (1) | CPU=332.78% MEM=2.423GiB / 3.825GiB
+
+--- Rollout status (after automatic abort) ---
+Name:            app-api
+Namespace:       app-local
+Status:          ✖ Degraded
+Message:         RolloutAborted: Rollout aborted update to revision 7: Step-based analysis phase error/failed: Metric "error-rate" assessed Failed due to failed (2) > failureLimit (1)
+Strategy:        Canary
+  Step:          0/10
+  SetWeight:     0
+  ActualWeight:  0
+Images:          stub-app:v2 (stable)
+                 stub-app:v3-bad (canary)
+Replicas:
+  Desired:       2
+  Current:       3
+  Updated:       1
+  Ready:         3
+  Available:     3
+
+NAME                                 KIND         STATUS        AGE    INFO
+⟳ app-api                            Rollout      ✖ Degraded    79m    
+├──# revision:7                                                        
+│  ├──⧉ app-api-6789d5bc56           ReplicaSet   ✔ Healthy     33m    canary,delay:15s
+│  │  └──□ app-api-6789d5bc56-rlpkz  Pod          ✔ Running     75s    ready:1/1
+│  └──α app-api-6789d5bc56-7-2       AnalysisRun  ✖ Failed      24s    ✔ 2,✖ 2
+├──# revision:6                                                        
+│  ├──⧉ app-api-6bb7dfd7f6           ReplicaSet   ✔ Healthy     40m    stable
+│  │  ├──□ app-api-6bb7dfd7f6-7d5v2  Pod          ✔ Running     4m41s  ready:1/1
+│  │  └──□ app-api-6bb7dfd7f6-d2s7d  Pod          ✔ Running     2m46s  ready:1/1
+│  ├──α app-api-6bb7dfd7f6-6-2       AnalysisRun  ✔ Successful  4m6s   ✔ 4
+│  ├──α app-api-6bb7dfd7f6-6-5       AnalysisRun  ✔ Successful  3m31s  ✔ 4
+│  └──α app-api-6bb7dfd7f6-6-8       AnalysisRun  ✔ Successful  2m56s  ✔ 4
+├──# revision:5                                                        
+│  └──⧉ app-api-d4df7c4ff            ReplicaSet   • ScaledDown  79m    
+├──# revision:4                                                        
+│  └──α app-api-6789d5bc56-4-2       AnalysisRun  ✖ Failed      32m    ✔ 2,✖ 2
+└──# revision:2                                                        
+   ├──α app-api-6bb7dfd7f6-2-5       AnalysisRun  ✔ Successful  39m    ✔ 4
+   └──α app-api-6bb7dfd7f6-2-8       AnalysisRun  ✔ Successful  38m    ✔ 4
+
+--- Failed AnalysisRun exact Prometheus values ---
+Latest AnalysisRun: app-api-6789d5bc56-7-2
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisRun
+metadata:
+  annotations:
+    rollout.argoproj.io/revision: "7"
+  creationTimestamp: "2026-12-20T03:11:57Z"
+  generation: 3
+  labels:
+    app.kubernetes.io/component: api
+    app.kubernetes.io/name: platform-app-api
+    platform.io/tenant: shared
+    rollout-type: Step
+    rollouts-pod-template-hash: 6789d5bc56
+    step-index: "2"
+  name: app-api-6789d5bc56-7-2
+  namespace: app-local
+  ownerReferences:
+  - apiVersion: argoproj.io/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: Rollout
+    name: app-api
+    uid: f046b683-8b4b-4c0d-ae2d-532e716ec89d
+  resourceVersion: "17740"
+  uid: c86647cc-e83a-413b-9f06-a80f1618e21b
+spec:
+  args:
+  - name: namespace
+    value: app-local
+  - name: canary-hash
+    value: 6789d5bc56
+  metrics:
+  - count: 2
+    failureLimit: 1
+    interval: 10s
+    name: error-rate
+    provider:
+      prometheus:
+        address: http://prometheus-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
+        authentication:
+          basicAuth: {}
+          oauth2: {}
+          sigv4: {}
+        query: |
+          sum(rate(http_requests_total{namespace="{{args.namespace}}",rollouts_pod_template_hash="{{args.canary-hash}}",status=~"5.."}[1m]))
+          /
+          clamp_min(sum(rate(http_requests_total{namespace="{{args.namespace}}",rollouts_pod_template_hash="{{args.canary-hash}}"}[1m])), 0.001)
+    successCondition: len(result) == 0 || isNaN(result[0]) || result[0] <= 0.02
+  - count: 2
+    failureLimit: 1
+    interval: 10s
+    name: p95-latency-seconds
+    provider:
+      prometheus:
+        address: http://prometheus-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
+        authentication:
+          basicAuth: {}
+          oauth2: {}
+          sigv4: {}
+        query: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_request_duration_seconds_bucket{namespace="{{args.namespace}}",rollouts_pod_template_hash="{{args.canary-hash}}"}[1m]))
+          )
+    successCondition: len(result) == 0 || isNaN(result[0]) || result[0] < 0.4
+status:
+  completedAt: "2026-12-20T03:12:07Z"
+  dryRunSummary: {}
+  message: Metric "error-rate" assessed Failed due to failed (2) > failureLimit (1)
+  metricResults:
+  - consecutiveSuccess: 2
+    count: 2
+    measurements:
+    - finishedAt: "2026-12-20T03:11:57Z"
+      phase: Successful
+      startedAt: "2026-12-20T03:11:57Z"
+      value: '[0.00475]'
+    - finishedAt: "2026-12-20T03:12:07Z"
+      phase: Successful
+      startedAt: "2026-12-20T03:12:07Z"
+      value: '[0.010750000000000006]'
+    metadata:
+      ResolvedPrometheusQuery: |
+        histogram_quantile(0.95,
+          sum by (le) (rate(http_request_duration_seconds_bucket{namespace="app-local",rollouts_pod_template_hash="6789d5bc56"}[1m]))
+        )
+    name: p95-latency-seconds
+    phase: Successful
+    successful: 2
+  - count: 2
+    failed: 2
+    measurements:
+    - finishedAt: "2026-12-20T03:11:57Z"
+      phase: Failed
+      startedAt: "2026-12-20T03:11:57Z"
+      value: '[1]'
+    - finishedAt: "2026-12-20T03:12:07Z"
+      phase: Failed
+      startedAt: "2026-12-20T03:12:07Z"
+      value: '[1]'
+    metadata:
+      ResolvedPrometheusQuery: |
+        sum(rate(http_requests_total{namespace="app-local",rollouts_pod_template_hash="6789d5bc56",status=~"5.."}[1m]))
+        /
+        clamp_min(sum(rate(http_requests_total{namespace="app-local",rollouts_pod_template_hash="6789d5bc56"}[1m])), 0.001)
+    name: error-rate
+    phase: Failed
+  phase: Failed
+  runSummary:
+    count: 2
+    failed: 1
+    successful: 1
+  startedAt: "2026-12-20T03:11:57Z"
+
+--- ingress-nginx restart check ---
+NAME                                        READY   STATUS    RESTARTS   AGE
+ingress-nginx-controller-5474b4bfd7-l6tjj   1/1     Running   0          7m3s
+
+--- k6 raw output ---
+time="2026-12-20T08:41:14+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+At line:4 char:3
++   & k6 run --quiet --env RATE=30 --env DURATION=110s --env TIMEOUT=5s ...
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (time="2026-12-2...equest timeout":String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+time="2026-12-20T08:41:14+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:14+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:15+05:30" level=warning msg="Request Failed" error="request timeout"
+time="2026-12-20T08:41:17+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:17+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:17+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:18+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:18+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:18+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:19+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:19+05:30" level=warning msg="Request Failed" error="request timeout"
+time="2026-12-20T08:41:19+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:19+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:19+05:30" level=warning msg="Insufficient VUs, reached 100 active VUs and cannot initialize 
+more" executor=constant-arrival-rate scenario=steady
+time="2026-12-20T08:41:19+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:19+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:19+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:19+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:19+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:20+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:20+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:20+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:20+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:20+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:20+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:20+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:21+05:30" level=warning msg="Request Failed" error="request timeout"
+time="2026-12-20T08:41:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:22+05:30" level=warning msg="Request Failed" error="request timeout"
+time="2026-12-20T08:41:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:23+05:30" level=warning msg="Request Failed" error="request timeout"
+time="2026-12-20T08:41:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:25+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:25+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:25+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:25+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:25+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:25+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:25+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:25+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:25+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:25+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:25+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T08:41:26+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+
+
+  Γûê THRESHOLDS 
+
+    http_req_duration
+    Γ£ù 'p(95)<400' p(95)=3.6s
+
+
+  Γûê TOTAL RESULTS 
+
+    checks_total.......: 3202   29.107667/s
+    checks_succeeded...: 89.22% 2857 out of 3202
+    checks_failed......: 10.77% 345 out of 3202
+
+    Γ£ù status 200
+      Γå│  89% ΓÇö Γ£ô 2857 / Γ£ù 345
+
+    HTTP
+    http_req_duration..............: avg=366.77ms min=1.03ms med=6.59ms max=5.09s p(90)=141.92ms p(95)=3.6s  p(99)=5s   
+      { expected_response:true }...: avg=220.95ms min=2.48ms med=6.13ms max=4.97s p(90)=55.36ms  p(95)=2.45s p(99)=4.12s
+    http_req_failed................: 10.77% 345 out of 3202
+    http_reqs......................: 3202   29.107667/s
+
+    EXECUTION
+    dropped_iterations.............: 99     0.899956/s
+    iteration_duration.............: avg=367.12ms min=1.03ms med=6.74ms max=5.09s p(90)=143.31ms p(95)=3.6s  p(99)=5s   
+    iterations.....................: 3202   29.107667/s
+    vus............................: 0      min=0           max=99 
+    vus_max........................: 100    min=20          max=100
+
+    NETWORK
+    data_received..................: 687 kB 6.2 kB/s
+    data_sent......................: 208 kB 1.9 kB/s
+
+
+
+time="2026-12-20T08:42:46+05:30" level=error msg="thresholds on metrics 'http_req_duration' have been crossed"
+
+--- Restore healthy revision via undo + promote --full ---
+rollout 'app-api' undo
+rollout 'app-api' fully promoted

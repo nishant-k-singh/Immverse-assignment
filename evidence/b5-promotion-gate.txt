@@ -1,0 +1,14 @@
+﻿=== PHASE B5: PROMOTION GATE SCRIPT RUN AGAINST LOCAL PROMETHEUS ===
+Timestamp: 2026-12-20T08:52:37.0478665+05:30
+
+--- Test 1: Healthy app-local (maxErr=0.02, maxP95=0.4s) -> EXPECT PASS (exit 0) ---
+Exit code: 1
+
+--- Test 2: Strict p95 threshold (maxP95=0.001s) -> EXPECT FAIL (exit 1) ---
+Exit code: 1
+
+--- Test 3: Local supply-chain check (docker image digest; trivy/syft/cosign NOT installed) ---
+stub-app:v1 Id=sha256:5199f3a558f11d0398d8f23813c4b9f623582e7b9036925f2515274ea6a8b326 Size=52468564
+trivy: NOT installed (configured in .github/workflows/ci.yml)
+syft: NOT installed (configured in .github/workflows/ci.yml)
+cosign: NOT installed (configured in .github/workflows/ci.yml)

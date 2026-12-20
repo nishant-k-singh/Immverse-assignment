@@ -1,0 +1,19 @@
+name: beta-eu
+tier: dedicated
+ring: 1
+data_residency: eu
+namespace: tenant-beta-eu
+slo_target: "99.95%"
+regions:
+  compute: eu-central-1
+  database: eu-central-1
+  redis: eu-central-1
+  backups: eu-central-1
+  logs: eu-central-1
+  replica: eu-west-1
+isolation:
+  mode: dedicated-data-plane
+  resource_quota: true
+  network_policy: true
+api_replicas: 1
+worker_replicas: 0

@@ -1,0 +1,200 @@
+{{- if .Values.api.enabled }}
+{{- if .Values.api.canary.analysis.enabled }}
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: {{ include "platform-app.fullname" . }}-api-canary-gate
+  labels:
+    {{- include "platform-app.apiLabels" . | nindent 4 }}
+spec:
+  args:
+    - name: namespace
+    - name: canary-hash
+  metrics:
+    - name: error-rate
+      interval: {{ .Values.api.canary.analysis.interval }}
+      count: {{ .Values.api.canary.analysis.count }}
+      failureLimit: {{ .Values.api.canary.analysis.failureLimit }}
+      successCondition: "len(result) == 0 || isNaN(result[0]) || result[0] <= {{ .Values.api.canary.analysis.errorRateThreshold }}"
+      provider:
+        prometheus:
+          address: {{ .Values.api.canary.analysis.prometheusAddress }}
+          # Filters strictly to the canary ReplicaSet pods via rollouts_pod_template_hash.
+          query: |
+            sum(rate(http_requests_total{namespace="{{`{{args.namespace}}`}}",rollouts_pod_template_hash="{{`{{args.canary-hash}}`}}",status=~"5.."}[1m]))
+            /
+            clamp_min(sum(rate(http_requests_total{namespace="{{`{{args.namespace}}`}}",rollouts_pod_template_hash="{{`{{args.canary-hash}}`}}"}[1m])), 0.001)
+    - name: p95-latency-seconds
+      interval: {{ .Values.api.canary.analysis.interval }}
+      count: {{ .Values.api.canary.analysis.count }}
+      failureLimit: {{ .Values.api.canary.analysis.failureLimit }}
+      successCondition: "len(result) == 0 || isNaN(result[0]) || result[0] < {{ .Values.api.canary.analysis.p95LatencySecondsThreshold }}"
+      provider:
+        prometheus:
+          address: {{ .Values.api.canary.analysis.prometheusAddress }}
+          query: |
+            histogram_quantile(0.95,
+              sum by (le) (rate(http_request_duration_seconds_bucket{namespace="{{`{{args.namespace}}`}}",rollouts_pod_template_hash="{{`{{args.canary-hash}}`}}"}[1m]))
+            )
+---
+{{- end }}
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: {{ include "platform-app.fullname" . }}-api
+  labels:
+    {{- include "platform-app.apiLabels" . | nindent 4 }}
+spec:
+  # Keep replicaCount unset only when HPA owns scaling; initial value sets starting replicas.
+  replicas: {{ .Values.api.replicas }}
+  revisionHistoryLimit: 3
+  progressDeadlineSeconds: {{ .Values.api.canary.progressDeadlineSeconds | default 120 }}
+  progressDeadlineAbort: true
+  selector:
+    matchLabels:
+      {{- include "platform-app.apiSelectorLabels" . | nindent 6 }}
+  strategy:
+    canary:
+      maxSurge: 1
+      maxUnavailable: 0
+      {{- if .Values.api.canary.trafficRouting.enabled }}
+      canaryService: {{ include "platform-app.fullname" . }}-api-canary
+      stableService: {{ include "platform-app.fullname" . }}-api
+      {{- if eq (.Values.api.canary.trafficRouting.provider | default "alb") "nginx" }}
+      trafficRouting:
+        nginx:
+          stableIngress: {{ include "platform-app.fullname" . }}-api
+          annotationPrefix: nginx.ingress.kubernetes.io
+      {{- else }}
+      trafficRouting:
+        alb:
+          ingress: {{ include "platform-app.fullname" . }}-api
+          servicePort: {{ .Values.api.service.port }}
+      {{- end }}
+      {{- end }}
+      steps:
+        - setWeight: 5
+        - pause: { duration: {{ printf "%ds" (int .Values.api.canary.pauseSeconds) }} }
+        {{- if .Values.api.canary.analysis.enabled }}
+        - analysis:
+            templates:
+              - templateName: {{ include "platform-app.fullname" . }}-api-canary-gate
+            args:
+              - name: namespace
+                valueFrom:
+                  fieldRef:
+                    fieldPath: metadata.namespace
+              - name: canary-hash
+                valueFrom:
+                  podTemplateHashValue: Latest
+        {{- end }}
+        - setWeight: 20
+        - pause: { duration: {{ printf "%ds" (int .Values.api.canary.pauseSeconds) }} }
+        {{- if .Values.api.canary.analysis.enabled }}
+        - analysis:
+            templates:
+              - templateName: {{ include "platform-app.fullname" . }}-api-canary-gate
+            args:
+              - name: namespace
+                valueFrom:
+                  fieldRef:
+                    fieldPath: metadata.namespace
+              - name: canary-hash
+                valueFrom:
+                  podTemplateHashValue: Latest
+        {{- end }}
+        - setWeight: 50
+        - pause: { duration: {{ printf "%ds" (int .Values.api.canary.pauseSeconds) }} }
+        {{- if .Values.api.canary.analysis.enabled }}
+        - analysis:
+            templates:
+              - templateName: {{ include "platform-app.fullname" . }}-api-canary-gate
+            args:
+              - name: namespace
+                valueFrom:
+                  fieldRef:
+                    fieldPath: metadata.namespace
+              - name: canary-hash
+                valueFrom:
+                  podTemplateHashValue: Latest
+        {{- end }}
+        - setWeight: 100
+  template:
+    metadata:
+      labels:
+        {{- include "platform-app.apiLabels" . | nindent 8 }}
+    spec:
+      terminationGracePeriodSeconds: {{ .Values.api.terminationGracePeriodSeconds }}
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      {{- if .Values.topologySpread.enabled }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: {{ .Values.topologySpread.whenUnsatisfiable }}
+          labelSelector:
+            matchLabels:
+              {{- include "platform-app.apiSelectorLabels" . | nindent 14 }}
+      {{- end }}
+      containers:
+        - name: api
+          image: {{ include "platform-app.imageRef" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: {{ .Values.api.port }}
+              protocol: TCP
+          env:
+            - name: PORT
+              value: {{ .Values.api.port | quote }}
+            - name: APP_VERSION
+              value: {{ .Values.image.version | default .Chart.AppVersion | quote }}
+            - name: REDIS_HOST
+              value: {{ .Values.config.redisHost | quote }}
+            - name: REDIS_PORT
+              value: {{ .Values.config.redisPort | quote }}
+            - name: QUEUE_NAME
+              value: {{ .Values.worker.queueName | quote }}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.config.existingSecretName }}
+                  key: {{ .Values.config.databaseUrlSecretKey }}
+            {{- with .Values.api.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          # Gives black-box startup migrations time without triggering liveness restarts.
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 3
+            failureThreshold: 20
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          # Allows kube-proxy / ALB target deregistration before SIGTERM stops listening.
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "sleep {{ .Values.api.preStopSleepSeconds }}"]
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}
+{{- end }}

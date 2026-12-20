@@ -1,0 +1,46 @@
+﻿=== EVIDENCE 06C: SAFE EXPAND -> BACKFILL -> VALIDATE -> SWITCH -> CONTRACT ===
+Timestamp: 2026-12-20T09:37:22.5890696+05:30
+Step 1 (v1 live): 200 {"version": "mig-v1", "schema": "v1", "count": 3, "rows": [{"id": 1, "name": "Alice", "amount_cents": 1500}, {"id": 2, "name": "Bob", "amount_cents": 2900}, {"id": 3, "name": "Carol", "amount_cents": 4200}]}
+Step 2 (v2 expand live alongside v1): 200 {"version": "mig-v2-expand", "schema": "v2", "count": 3, "rows": [{"id": 1, "name": "Alice", "amount_cents": 1500}, {"id": 2, "name": "Bob", "amount_cents": 2900}, {"id": 3, "name": "Carol", "amount_cents": 4200}]}
+UPDATE 3
+Step 3+4 (backfill & validate): NULL full_name rows remaining = 0
+Step 5 (all old v1/v2 pods drained; v3 reading full_name only): 200 {"version": "mig-v3-switch", "schema": "v3", "count": 3, "rows": [{"id": 1, "name": "Alice", "amount_cents": 1500}, {"id": 2, "name": "Bob", "amount_cents": 2900}, {"id": 3, "name": "Carol", "amount_cents": 4200}]}
+Step 6 (contract applied AFTER zero old pods remain): 200 {"version": "mig-v3-contract", "schema": "v3", "count": 3, "rows": [{"id": 1, "name": "Alice", "amount_cents": 1500}, {"id": 2, "name": "Bob", "amount_cents": 2900}, {"id": 3, "name": "Carol", "amount_cents": 4200}]}
+ column_name  | is_nullable 
+--------------+-------------
+ id           | NO
+ amount_cents | NO
+ created_at   | NO
+ full_name    | NO
+(4 rows)
+
+
+--- k6 verification after safe contract (10 RPS, 10s) ---
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 101     10.09508/s
+    checks_succeeded...: 100.00% 101 out of 101
+    checks_failed......: 0.00%   0 out of 101
+
+    ✓ status 200
+
+    HTTP
+    http_req_duration..............: avg=8.91ms min=2.88ms med=4.62ms max=120.96ms p(90)=11.56ms p(95)=27.02ms p(99)=84.43ms
+      { expected_response:true }...: avg=8.91ms min=2.88ms med=4.62ms max=120.96ms p(90)=11.56ms p(95)=27.02ms p(99)=84.43ms
+    http_req_failed................: 0.00%  0 out of 101
+    http_reqs......................: 101    10.09508/s
+
+    EXECUTION
+    iteration_duration.............: avg=9.48ms min=2.88ms med=4.62ms max=121.99ms p(90)=12.68ms p(95)=28.62ms p(99)=93.4ms 
+    iterations.....................: 101    10.09508/s
+    vus............................: 0      min=0        max=0 
+    vus_max........................: 15     min=15       max=15
+
+    NETWORK
+    data_received..................: 35 kB  3.5 kB/s
+    data_sent......................: 8.1 kB 808 B/s
+
+
+

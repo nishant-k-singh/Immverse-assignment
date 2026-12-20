@@ -1,0 +1,13 @@
+{{- if and .Values.worker.enabled (gt (int .Values.worker.minAvailable) 0) }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "platform-app.fullname" . }}-worker
+  labels:
+    {{- include "platform-app.workerLabels" . | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.worker.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "platform-app.workerSelectorLabels" . | nindent 6 }}
+{{- end }}

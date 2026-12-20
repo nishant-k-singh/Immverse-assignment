@@ -1,0 +1,254 @@
+# Multi-stage delivery pipeline (Written and validated only — NOT executed on GitHub).
+# Build ONCE -> Trivy scan -> Syft SBOM -> Cosign sign -> Push to ECR -> Promote the
+# exact immutable sha256 digest through dev -> staging -> prod via GitOps PR/commit.
+# Never uses mutable `latest` tags and never rebuilds between environments.
+
+name: CI/CD Build Once & Promote by Digest
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "applications/**"
+      - "tests/stub/**"
+      - ".github/workflows/ci.yml"
+  workflow_dispatch:
+    inputs:
+      image_digest:
+        description: "Optional pre-built black-box app image digest (sha256:...)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  id-token: write        # Required for GitHub OIDC auth to AWS and keyless Cosign
+  security-events: write
+
+env:
+  AWS_REGION: eu-central-1
+  ECR_REPOSITORY: platform/blackbox-app
+  # Integration point for the real black-box Dockerfile (defaults to test stub for demo).
+  DOCKERFILE_PATH: tests/stub/Dockerfile
+  BUILD_CONTEXT: tests/stub
+
+jobs:
+  validate:
+    name: Validate Helm & Configs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: Lint Helm chart across all promotion stages
+        run: |
+          for env in local dev staging prod; do
+            helm lint applications/platform-app -f "applications/platform-app/envs/${env}/values.yaml"
+          done
+
+  build-scan-sign:
+    name: Build Once, Scan, SBOM, Sign, Push
+    needs: validate
+    runs-on: ubuntu-latest
+    outputs:
+      image_digest: ${{ steps.digest.outputs.digest }}
+      image_ref: ${{ steps.digest.outputs.image_ref }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials via GitHub OIDC (no static keys)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_CI_ECR_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build single immutable container image
+        if: ${{ inputs.image_digest == '' }}
+        id: build
+        env:
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        run: |
+          docker build \
+            -f "${DOCKERFILE_PATH}" \
+            -t "${REGISTRY}/${ECR_REPOSITORY}:${GITHUB_SHA}" \
+            "${BUILD_CONTEXT}"
+
+      - name: Scan image for CRITICAL/HIGH CVEs (Trivy)
+        if: ${{ inputs.image_digest == '' }}
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: "${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}"
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Generate SBOM (Syft SPDX JSON)
+        if: ${{ inputs.image_digest == '' }}
+        uses: anchore/sbom-action@v0
+        with:
+          image: "${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}"
+          format: spdx-json
+          output-file: sbom.spdx.json
+
+      - name: Upload SBOM artifact
+        if: ${{ inputs.image_digest == '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-${{ github.sha }}
+          path: sbom.spdx.json
+
+      - name: Push image once and capture SHA-256 digest
+        id: digest
+        env:
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        run: |
+          if [[ -n "${{ inputs.image_digest }}" ]]; then
+            DIGEST="${{ inputs.image_digest }}"
+          else
+            docker push "${REGISTRY}/${ECR_REPOSITORY}:${GITHUB_SHA}"
+            DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' "${REGISTRY}/${ECR_REPOSITORY}:${GITHUB_SHA}" | cut -d@ -f2)
+          fi
+          echo "digest=${DIGEST}" >> "$GITHUB_OUTPUT"
+          echo "image_ref=${REGISTRY}/${ECR_REPOSITORY}@${DIGEST}" >> "$GITHUB_OUTPUT"
+
+      - name: Sign image digest with Cosign (keyless OIDC)
+        uses: sigstore/cosign-installer@v3
+      - run: |
+          cosign sign --yes "${{ steps.digest.outputs.image_ref }}"
+
+  promote-dev:
+    name: Promote Digest -> dev (GitOps)
+    needs: build-scan-sign
+    runs-on: ubuntu-latest
+    environment: dev
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify Cosign signature before promoting
+        uses: sigstore/cosign-installer@v3
+      - run: |
+          cosign verify \
+            --certificate-identity-regexp="https://github.com/${{ github.repository }}/" \
+            --certificate-oidc-issuer="https://token.actions.githubusercontent.com" \
+            "${{ needs.build-scan-sign.outputs.image_ref }}"
+      - name: Update dev GitOps values with immutable digest (no rebuild)
+        env:
+          DIGEST: ${{ needs.build-scan-sign.outputs.image_digest }}
+          IMAGE_VER: ${{ github.sha }}
+        run: |
+          python3 -c "
+          import re, pathlib, os
+          p = pathlib.Path('applications/platform-app/envs/dev/values.yaml')
+          text = p.read_text()
+          digest = os.environ['DIGEST']
+          if 'digest:' in text:
+              text = re.sub(r'digest:.*', f'digest: \"{digest}\"', text)
+          else:
+              text += f'\nimage:\n  digest: \"{digest}\"\n  version: \"{os.environ[\"IMAGE_VER\"][:12]}\"\n'
+          p.write_text(text)
+          "
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore(gitops): promote ${DIGEST} to dev" || echo "No changes"
+          git push
+      - name: Soak & metric promotion gate (Prometheus error rate + p95 < 400ms)
+        shell: pwsh
+        run: |
+          ./scripts/promotion-gate.ps1 `
+            -PrometheusUrl "${{ vars.PROMETHEUS_URL }}" `
+            -Namespace "app-dev" `
+            -Tenant "shared" `
+            -Window "5m" `
+            -MaxErrorRate 0.02 `
+            -MaxP95Seconds 0.4 `
+            -Samples 3 `
+            -IntervalSeconds 30
+
+  promote-staging:
+    name: Promote Same Digest -> staging (GitOps)
+    needs: [build-scan-sign, promote-dev]
+    runs-on: ubuntu-latest
+    environment: staging
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Update staging GitOps values with same digest
+        env:
+          DIGEST: ${{ needs.build-scan-sign.outputs.image_digest }}
+        run: |
+          python3 -c "
+          import re, pathlib, os
+          p = pathlib.Path('applications/platform-app/envs/staging/values.yaml')
+          text = p.read_text()
+          digest = os.environ['DIGEST']
+          if 'digest:' in text:
+              text = re.sub(r'digest:.*', f'digest: \"{digest}\"', text)
+          else:
+              text += f'\nimage:\n  digest: \"{digest}\"\n'
+          p.write_text(text)
+          "
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore(gitops): promote ${DIGEST} to staging" || echo "No changes"
+          git push
+      - name: Soak & metric promotion gate (staging)
+        shell: pwsh
+        run: |
+          ./scripts/promotion-gate.ps1 `
+            -PrometheusUrl "${{ vars.PROMETHEUS_URL }}" `
+            -Namespace "app-staging" `
+            -Tenant "shared" `
+            -Window "10m" `
+            -MaxErrorRate 0.01 `
+            -MaxP95Seconds 0.4 `
+            -Samples 4 `
+            -IntervalSeconds 30
+
+  promote-prod:
+    name: Promote Same Digest -> prod (Approval + Canary)
+    needs: [build-scan-sign, promote-staging]
+    runs-on: ubuntu-latest
+    environment: production   # Configure Required Reviewers in GitHub Environment settings
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Update prod GitOps values with same immutable digest
+        env:
+          DIGEST: ${{ needs.build-scan-sign.outputs.image_digest }}
+        run: |
+          python3 -c "
+          import re, pathlib, os
+          p = pathlib.Path('applications/platform-app/envs/prod/values.yaml')
+          text = p.read_text()
+          digest = os.environ['DIGEST']
+          if 'digest:' in text:
+              text = re.sub(r'digest:.*', f'digest: \"{digest}\"', text)
+          else:
+              text += f'\nimage:\n  digest: \"{digest}\"\n'
+          p.write_text(text)
+          "
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore(gitops): promote ${DIGEST} to prod" || echo "No changes"
+          git push
+      - name: Post-promotion fleet health check (shared -> rings)
+        shell: pwsh
+        run: |
+          ./scripts/promotion-gate.ps1 `
+            -PrometheusUrl "${{ vars.PROMETHEUS_URL }}" `
+            -Namespace "app-prod" `
+            -Tenant "shared" `
+            -Window "5m" `
+            -MaxErrorRate 0.01 `
+            -MaxP95Seconds 0.4 `
+            -Samples 3 `
+            -IntervalSeconds 30

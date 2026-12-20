@@ -1,0 +1,141 @@
+# Prometheus SLO & Operational Alert Rules
+# Loaded by kube-prometheus-stack PrometheusRule CRD (portable across kind and EKS).
+#
+# Monthly error budgets:
+#   Shared    (99.9%  SLO): 0.1%  unavailability = 43.2 min / 30 days (43.8 min / 365/12)
+#   Dedicated (99.95% SLO): 0.05% unavailability = 21.6 min / 30 days (21.9 min / 365/12)
+#
+# Note: Metric names marked (expected contract) for Redis/Postgres/queue age require
+# redis_exporter, postgres_exporter, or black-box app /metrics exposure on AWS.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: platform-slo-alerts
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: cloud-agnostic-platform
+spec:
+  groups:
+    - name: slo-availability-burn-rate
+      interval: 30s
+      rules:
+        - alert: SharedSloFastBurn
+          expr: |
+            (
+              (sum(rate(http_requests_total{platform_io_tenant="shared",status=~"5.."}[5m])) or vector(0))
+              /
+              clamp_min(sum(rate(http_requests_total{platform_io_tenant="shared"}[5m])), 0.001)
+            ) > (14.4 * 0.001)
+          for: 2m
+          labels:
+            severity: critical
+            slo: shared-99.9
+          annotations:
+            summary: "Shared API burning 99.9% SLO error budget (>14.4x, budget 43.2 min/mo)"
+            runbook: "monitoring/runbooks/failed-canary.md"
+
+        - alert: DedicatedSloFastBurn
+          expr: |
+            (
+              (sum by (platform_io_tenant) (rate(http_requests_total{platform_io_tenant!="shared",status=~"5.."}[5m])) or vector(0))
+              /
+              clamp_min(sum by (platform_io_tenant) (rate(http_requests_total{platform_io_tenant!="shared"}[5m])), 0.001)
+            ) > (14.4 * 0.0005)
+          for: 2m
+          labels:
+            severity: critical
+            slo: dedicated-99.95
+          annotations:
+            summary: "Dedicated tenant {{ $labels.platform_io_tenant }} burning 99.95% SLO budget (>14.4x, budget 21.6 min/mo)"
+            runbook: "monitoring/runbooks/failed-canary.md"
+
+        - alert: ApiHighP95Latency
+          expr: |
+            histogram_quantile(0.95,
+              sum by (le, platform_io_tenant) (rate(http_request_duration_seconds_bucket[5m]))
+            ) > 0.4
+          for: 3m
+          labels:
+            severity: warning
+          annotations:
+            summary: "API p95 latency above 400 ms SLO target for tenant {{ $labels.platform_io_tenant }}"
+            runbook: "monitoring/runbooks/high-latency.md"
+
+    - name: workers-and-queue
+      interval: 30s
+      rules:
+        - alert: RedisQueueBacklogHigh
+          expr: redis_queue_depth{queue="jobs"} > 500
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Redis job queue depth above 500 (expected app/exporter metric)"
+            runbook: "monitoring/runbooks/queue-backlog.md"
+
+        - alert: RedisOldestJobAgeHigh
+          expr: redis_queue_oldest_job_age_seconds{queue="jobs"} > 300
+          for: 3m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Oldest queued job older than 5 minutes (expected app/exporter metric)"
+            runbook: "monitoring/runbooks/queue-backlog.md"
+
+        - alert: WorkerJobFailuresHigh
+          expr: sum(rate(worker_jobs_failed_total[5m])) > 0.1
+          for: 3m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Worker job failure rate elevated (> 0.1/s)"
+            runbook: "monitoring/runbooks/worker-failure.md"
+
+    - name: rollout-and-migrations
+      interval: 30s
+      rules:
+        - alert: CanaryRolloutAborted
+          expr: increase(rollout_phase{phase="Degraded"}[10m]) > 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Argo Rollouts canary aborted and rolled back (expected rollout-controller metric)"
+            runbook: "monitoring/runbooks/failed-canary.md"
+
+        - alert: MigrationFailureDetected
+          expr: |
+            (
+              increase(http_requests_total{path="/api/orders-demo",status="500"}[5m]) > 5
+            )
+            or
+            (
+              increase(kube_pod_container_status_restarts_total{container="api"}[5m]) >= 3
+            )
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Possible failed or incompatible startup DB migration on API pods"
+            runbook: "monitoring/runbooks/failed-migration.md"
+
+    - name: data-plane-saturation
+      interval: 30s
+      rules:
+        - alert: PostgresConnectionsHigh
+          expr: (pg_stat_database_numbackends / clamp_min(pg_settings_max_connections, 1)) > 0.8
+          for: 3m
+          labels:
+            severity: warning
+          annotations:
+            summary: "PostgreSQL active connections above 80% of max_connections (expected postgres_exporter)"
+            runbook: "monitoring/runbooks/db-connections.md"
+
+        - alert: RedisMemoryHigh
+          expr: (redis_memory_used_bytes / clamp_min(redis_memory_max_bytes, 1)) > 0.8
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Redis memory usage above 80% (expected redis_exporter)"
+            runbook: "monitoring/runbooks/queue-backlog.md"

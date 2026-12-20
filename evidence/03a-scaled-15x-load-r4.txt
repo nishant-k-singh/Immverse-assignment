@@ -1,0 +1,80 @@
+﻿=== EVIDENCE 03A (LOWERED RATE): SCALED 15x LOAD TEST (laptop: 4 -> 60 RPS, design target: 150 -> 2,250 RPS) ===
+Timestamp: 2026-12-20T08:20:47.6586507+05:30
+Reason: Previous 8 -> 120 RPS run (evidence/03a-scaled-15x-load.txt) saturated the 4-CPU Docker VM (CPU=354%, API TLS timeouts).
+Stages: 4 RPS (20s) -> ramp 60 RPS (40s) -> hold 60 RPS (60s) -> ramp down 4 RPS (30s) -> settle (20s)
+--- Initial HPA & pods ---
+NAME                                                      REFERENCE               TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+horizontalpodautoscaler.autoscaling/app-api               Rollout/app-api         cpu: 5%/65%   2         6         2          57m
+horizontalpodautoscaler.autoscaling/keda-hpa-app-worker   Deployment/app-worker   0/4 (avg)     1         8         1          48m
+
+NAME                              READY   STATUS    RESTARTS   AGE
+pod/app-api-d4df7c4ff-c4nbf       1/1     Running   1          12m
+pod/app-api-d4df7c4ff-cd8q8       1/1     Running   2          12m
+pod/app-worker-596f96b679-4snxh   1/1     Running   0          23m
+pod/pgbouncer-657c788748-bqzgh    1/1     Running   0          57m
+pod/postgres-0                    1/1     Running   0          57m
+pod/redis-65c7dc8cbb-g2jm2        1/1     Running   0          57m
+
+--- Sampling HPA replicas, CPU%, and Docker stats every 15s during test ---
+[08:20:49] app-api   Rollout/app-api   cpu: 5%/65%   2     6     2     57m | CPU=119.62% MEM=2.486GiB / 3.825GiB
+[08:21:06] app-api   Rollout/app-api   cpu: 5%/65%   2     6     2     58m | CPU=104.05% MEM=2.48GiB / 3.825GiB
+[08:21:23] app-api   Rollout/app-api   cpu: 9%/65%   2     6     2     58m | CPU=393.18% MEM=2.464GiB / 3.825GiB
+[08:21:40] app-api   Rollout/app-api   cpu: 16%/65%   2     6     2     58m | CPU=250.66% MEM=2.383GiB / 3.825GiB
+[08:21:56] app-api   Rollout/app-api   cpu: 116%/65%   2     6     2     59m | CPU=263.39% MEM=2.384GiB / 3.825GiB
+[08:22:13] app-api   Rollout/app-api   cpu: 92%/65%   2     6     4     59m | CPU=49.41% MEM=2.442GiB / 3.825GiB
+[08:22:29] app-api   Rollout/app-api   cpu: 73%/65%   2     6     4     59m | CPU=68.79% MEM=2.443GiB / 3.825GiB
+[08:22:46] app-api   Rollout/app-api   cpu: 48%/65%   2     6     4     59m | CPU=62.37% MEM=2.456GiB / 3.825GiB
+[08:23:02] app-api   Rollout/app-api   cpu: 38%/65%   2     6     4     60m | CPU=66.62% MEM=2.436GiB / 3.825GiB
+[08:23:19] app-api   Rollout/app-api   cpu: 38%/65%   2     6     4     60m | CPU=42.90% MEM=2.428GiB / 3.825GiB
+[08:23:35] app-api   Rollout/app-api   cpu: 36%/65%   2     6     4     60m | CPU=129.04% MEM=2.435GiB / 3.825GiB
+
+--- k6 raw output ---
+
+
+  Γûê THRESHOLDS 
+
+    http_req_duration
+    Γ£ô 'p(95)<400' p(95)=16.09ms
+
+    http_req_failed
+    Γ£ô 'rate<0.01' rate=0.00%
+
+
+  Γûê TOTAL RESULTS 
+
+    checks_total.......: 5999    35.340586/s
+    checks_succeeded...: 100.00% 5999 out of 5999
+    checks_failed......: 0.00%   0 out of 5999
+
+    Γ£ô status 200
+
+    HTTP
+    http_req_duration..............: avg=8.58ms min=1.89ms med=3.96ms max=947.09ms p(90)=9.61ms p(95)=16.09ms p(99)=78.78ms
+      { expected_response:true }...: avg=8.58ms min=1.89ms med=3.96ms max=947.09ms p(90)=9.61ms p(95)=16.09ms p(99)=78.78ms
+    http_req_failed................: 0.00%  0 out of 5999
+    http_reqs......................: 5999   35.340586/s
+
+    EXECUTION
+    iteration_duration.............: avg=8.68ms min=1.89ms med=3.99ms max=947.17ms p(90)=9.85ms p(95)=16.83ms p(99)=79.35ms
+    iterations.....................: 5999   35.340586/s
+    vus............................: 0      min=0         max=10
+    vus_max........................: 30     min=30        max=30
+
+    NETWORK
+    data_received..................: 1.3 MB 7.6 kB/s
+    data_sent......................: 390 kB 2.3 kB/s
+
+
+
+
+--- Observing HPA scale-down for 150s post-peak (scaleDown stabilization = 120s) ---
+[08:24:06] app-api   Rollout/app-api   cpu: 8%/65%   2     6     4     61m
+[08:24:22] app-api   Rollout/app-api   cpu: 4%/65%   2     6     4     61m
+[08:24:37] app-api   Rollout/app-api   cpu: 2%/65%   2     6     4     61m
+[08:24:52] app-api   Rollout/app-api   cpu: 4%/65%   2     6     3     61m
+[08:25:07] app-api   Rollout/app-api   cpu: 4%/65%   2     6     3     62m
+[08:25:23] app-api   Rollout/app-api   cpu: 4%/65%   2     6     3     62m
+[08:25:38] app-api   Rollout/app-api   cpu: 4%/65%   2     6     3     62m
+[08:25:53] app-api   Rollout/app-api   cpu: 4%/65%   2     6     2     62m
+[08:26:08] app-api   Rollout/app-api   cpu: 4%/65%   2     6     2     63m
+[08:26:24] app-api   Rollout/app-api   cpu: 3%/65%   2     6     2     63m

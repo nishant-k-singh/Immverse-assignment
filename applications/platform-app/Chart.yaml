@@ -1,0 +1,8 @@
+apiVersion: v2
+name: platform-app
+description: >-
+  Black-box API (Argo Rollouts canary) and Worker (Redis queue KEDA rolling)
+  Helm chart shared across local kind, dev, staging, and prod.
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

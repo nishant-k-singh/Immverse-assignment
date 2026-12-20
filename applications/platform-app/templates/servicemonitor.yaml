@@ -1,0 +1,23 @@
+{{- if and .Values.serviceMonitor.enabled .Values.api.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "platform-app.fullname" . }}-api
+  labels:
+    {{- include "platform-app.apiLabels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "platform-app.apiSelectorLabels" . | nindent 6 }}
+  # Copy pod hash label onto scraped series so Argo Rollouts AnalysisTemplate
+  # isolates error rate and p95 latency strictly to canary pods.
+  podTargetLabels:
+    - rollouts-pod-template-hash
+    - app.kubernetes.io/version
+    - platform.io/tenant
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: {{ .Values.serviceMonitor.interval }}
+      scrapeTimeout: {{ .Values.serviceMonitor.scrapeTimeout }}
+{{- end }}

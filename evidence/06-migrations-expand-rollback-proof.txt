@@ -1,0 +1,13 @@
+﻿=== EVIDENCE 06D PART 2: ROLLBACK AFTER EXPAND (v2 -> v1 WORKS) ===
+Timestamp: 2026-12-20T09:38:46.3320533+05:30
+Schema columns after v2 expand:
+  column_name  | is_nullable 
+---------------+-------------
+ id            | NO
+ customer_name | NO
+ amount_cents  | NO
+ created_at    | NO
+ full_name     | YES
+(5 rows)
+
+After rolling back v2 -> v1 (expand schema intact): 200 {"version": "mig-v1", "schema": "v1", "count": 3, "rows": [{"id": 1, "name": "Alice", "amount_cents": 1500}, {"id": 2, "name": "Bob", "amount_cents": 2900}, {"id": 3, "name": "Carol", "amount_cents": 4200}]}

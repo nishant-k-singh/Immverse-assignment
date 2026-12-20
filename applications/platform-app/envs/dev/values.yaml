@@ -1,0 +1,31 @@
+# Pipeline promotion stage 1: dev (namespace: app-dev on the single AWS cluster).
+# Promoted with --set image.digest=sha256:... (same immutable artifact as staging and prod).
+
+environment: dev
+tenant: shared
+
+api:
+  replicas: 2
+  minAvailable: 1
+  hpa:
+    minReplicas: 2
+    maxReplicas: 4
+  ingress:
+    enabled: true
+    host: api-dev.example.com
+  canary:
+    pauseSeconds: 15
+
+worker:
+  replicas: 1
+  minAvailable: 0
+  keda:
+    minReplicaCount: 1
+    maxReplicaCount: 4
+
+externalSecrets:
+  enabled: true
+  remoteSecretName: platform/dev/app
+
+networkPolicy:
+  enabled: true

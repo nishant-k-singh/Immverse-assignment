@@ -1,0 +1,13 @@
+{{- if and .Values.api.enabled (gt (int .Values.api.minAvailable) 0) }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "platform-app.fullname" . }}-api
+  labels:
+    {{- include "platform-app.apiLabels" . | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.api.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "platform-app.apiSelectorLabels" . | nindent 6 }}
+{{- end }}

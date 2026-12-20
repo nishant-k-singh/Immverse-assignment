@@ -1,0 +1,33 @@
+﻿=== EVIDENCE 05B: POD DISRUPTION BUDGET (PDB) BLOCKING VOLUNTARY EVICTION ===
+Timestamp: 2026-12-20T08:37:03.6225861+05:30
+Note: Single-node kind cluster (draining the only control-plane node would stop addons); verifies PDB enforcement via Kubernetes Eviction API (the exact API kubectl drain calls).
+
+--- PDB and API pods before eviction ---
+NAME      MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+app-api   1               N/A               1                     74m
+NAME                      READY   STATUS    RESTARTS   AGE
+app-api-d4df7c4ff-97wq9   1/1     Running   0          59s
+app-api-d4df7c4ff-cd8q8   1/1     Running   2          28m
+
+--- Eviction attempt 1: app-api-d4df7c4ff-97wq9 (allowedDisruptions=1 -> expected 201 Created) ---
+{"kind":"Status","apiVersion":"v1","metadata":{},"status":"Success","code":201}
+
+--- PDB immediately after eviction 1 ---
+NAME      MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+app-api   1               N/A               0                     74m
+
+--- Eviction attempt 2: app-api-d4df7c4ff-cd8q8 (allowedDisruptions=0 -> expected 429 Too Many Requests) ---
+kubectl : Error from server (TooManyRequests): Cannot evict pod as it would violate the pod's disruption budget.
+At line:33 char:1
++ kubectl create --raw "/api/v1/namespaces/$ns/pods/$p2/eviction" -f $e ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Error from serv...ruption budget.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+--- Waiting for replacement pod and verifying recovery ---
+NAME      MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+app-api   1               N/A               1                     74m
+NAME                      READY   STATUS    RESTARTS   AGE
+app-api-d4df7c4ff-cd8q8   1/1     Running   2          29m
+app-api-d4df7c4ff-djwxx   1/1     Running   0          10s

@@ -1,0 +1,73 @@
+﻿=== EVIDENCE 06A: EXPAND MIGRATION (v1 + v2 SHARING ONE DB, ZERO ERRORS) ===
+Timestamp: 2026-12-20T09:14:46.6545924+05:30
+v1 pod response BEFORE expand: Error from server (NotFound): pods "api-v1" not found
+
+--- Pre-deploy backup before expand ---
+tar: removing leading '/' from member names
+
+--- Startup migration logs from api-v2 ---
+
+--- Applied migrations in DB ---
+
+--- Direct check: old v1 pod and new v2 pod both serving ---
+api-v1: Error from server (NotFound): pods "api-v1" not found
+api-v2: Error from server (NotFound): pods "api-v2" not found
+
+--- k6 steady load (15 RPS, 25s, Host: mig.local) across v1 + v2 ---
+k6.exe : time="2026-12-20T09:17:09+05:30" level=warning msg="Request Failed" error="Get 
+\"http://localhost:8080/api/orders-demo\": request timeout"
+At C:\Users\nisha\.gemini\antigravity\scratch\cloud-agnostic-deployment-platform\scripts\test-migrations.ps1:164 char:1
++ & k6 run --quiet --env HOST_HEADER=mig.local --env RATE=15 --env DURA ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (time="2026-12-2...equest timeout":String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+time="2026-12-20T09:17:09+05:30" level=warning msg="Request Failed" error="Get 
+\"http://localhost:8080/api/orders-demo\": request timeout"
+time="2026-12-20T09:17:10+05:30" level=warning msg="Request Failed" error="Get 
+\"http://localhost:8080/api/orders-demo\": request timeout"
+time="2026-12-20T09:17:10+05:30" level=warning msg="Request Failed" error="Get 
+\"http://localhost:8080/api/orders-demo\": request timeout"
+time="2026-12-20T09:17:12+05:30" level=warning msg="Request Failed" error="Get 
+\"http://localhost:8080/api/orders-demo\": request timeout"
+time="2026-12-20T09:17:13+05:30" level=warning msg="Request Failed" error="Get 
+\"http://localhost:8080/api/orders-demo\": request timeout"
+time="2026-12-20T09:17:13+05:30" level=warning msg="Request Failed" error="Get 
+\"http://localhost:8080/api/orders-demo\": request timeout"
+time="2026-12-20T09:17:13+05:30" level=warning msg="Request Failed" error="Get 
+\"http://localhost:8080/api/orders-demo\": request timeout"
+time="2026-12-20T09:17:19+05:30" level=warning msg="Request Failed" error="Get 
+\"http://localhost:8080/api/orders-demo\": request timeout"
+time="2026-12-20T09:17:19+05:30" level=warning msg="Request Failed" error="Get 
+\"http://localhost:8080/api/orders-demo\": request timeout"
+time="2026-12-20T09:17:19+05:30" level=warning msg="Request Failed" error="Get 
+\"http://localhost:8080/api/orders-demo\": request timeout"
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 343     13.715484/s
+    checks_succeeded...: 0.00%   0 out of 343
+    checks_failed......: 100.00% 343 out of 343
+
+    ✗ status 200
+      ↳  0% — ✓ 0 / ✗ 343
+
+    HTTP
+    http_req_duration....: avg=869.17ms min=2.01ms med=55.08ms max=5s    p(90)=3.45s p(95)=4.48s p(99)=5s
+    http_req_failed......: 100.00% 343 out of 343
+    http_reqs............: 343     13.715484/s
+
+    EXECUTION
+    dropped_iterations...: 33      1.319565/s
+    iteration_duration...: avg=875.71ms min=2.01ms med=55.39ms max=5.02s p(90)=3.55s p(95)=4.49s p(99)=5s
+    iterations...........: 343     13.715484/s
+    vus..................: 0       min=0          max=41
+    vus_max..............: 47      min=15         max=47
+
+    NETWORK
+    data_received........: 107 kB  4.3 kB/s
+    data_sent............: 28 kB   1.1 kB/s
+
+
+

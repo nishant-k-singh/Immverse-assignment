@@ -1,0 +1,17 @@
+name: shared
+tier: shared
+ring: 0
+data_residency: eu
+namespace: app-prod
+slo_target: "99.9%"
+regions:
+  compute: eu-central-1
+  database: eu-central-1
+  redis: eu-central-1
+  backups: eu-central-1
+  logs: eu-central-1
+  replica: eu-central-1
+isolation:
+  mode: namespace
+  resource_quota: true
+  network_policy: true

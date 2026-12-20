@@ -1,0 +1,49 @@
+﻿=== trivy (Version: 0.77.0) ===
+trivy : 2026-12-20T09:43:21+05:30	INFO	[vulndb] Need to update DB
+At line:28 char:1
++ trivy image --severity CRITICAL,HIGH --ignore-unfixed --no-progress s ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (2026-12-20T09:4...ed to update DB:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+2026-12-20T09:43:21+05:30	INFO	[vulndb] Downloading vulnerability DB...
+2026-12-20T09:43:21+05:30	INFO	[vulndb] Downloading artifact...	repo="mirror.gcr.io/aquasec/trivy-db:2"
+2026-12-20T09:44:17+05:30	INFO	[vulndb] Artifact successfully downloaded	repo="mirror.gcr.io/aquasec/trivy-db:2"
+2026-12-20T09:44:17+05:30	INFO	[vuln] Vulnerability scanning is enabled
+2026-12-20T09:44:17+05:30	INFO	[secret] Secret scanning is enabled
+2026-12-20T09:44:17+05:30	INFO	[secret] If your scanning is slow, please try '--scanners vuln' to disable secret 
+scanning
+2026-12-20T09:44:17+05:30	INFO	[secret] Please see https://trivy.dev/docs/v0.77/guide/scanner/secret#recommendation 
+for faster secret detection
+2026-12-20T09:44:33+05:30	INFO	[python] Licenses acquired from one or more METADATA files may be subject to additional 
+terms. Use `--debug` flag to see all affected packages.
+2026-12-20T09:44:36+05:30	INFO	Detected OS	family="debian" version="13.8"
+2026-12-20T09:44:36+05:30	INFO	[debian] Detecting vulnerabilities...	os_version="13" pkg_num=87
+2026-12-20T09:44:37+05:30	INFO	Number of language-specific files	num=1
+2026-12-20T09:44:37+05:30	INFO	[python-pkg] Detecting vulnerabilities...
+2026-12-20T09:44:37+05:30	WARN	Using severities from other vendors for some vulnerabilities. Read 
+https://trivy.dev/docs/v0.77/guide/scanner/vulnerability#severity-selection for details.
+
+Report Summary
+
+┌──────────────────────────────────────────────────────────────────────────────────┬────────────┬─────────────────┬─────────┐
+│                                      Target                                      │    Type    │ Vulnerabilities │ Secrets │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ stub-app:v1 (debian 13.8)                                                        │   debian   │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/pip-25.0.1.dist-info/METADATA             │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/psycopg-3.2.4.dist-info/METADATA          │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/psycopg_binary-3.2.4.dist-info/METADATA   │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/redis-5.2.1.dist-info/METADATA            │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/typing_extensions-4.16.0.dist-info/METAD- │ python-pkg │        0        │    -    │
+│ ATA                                                                              │            │                 │         │
+└──────────────────────────────────────────────────────────────────────────────────┴────────────┴─────────────────┴─────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+trivy exit=0

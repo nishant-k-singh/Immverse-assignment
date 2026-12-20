@@ -1,0 +1,51 @@
+﻿=== EVIDENCE 06C: SAFE EXPAND -> BACKFILL -> VALIDATE -> SWITCH -> CONTRACT ===
+Timestamp: 2026-12-20T09:19:10.2533235+05:30
+Step 1 (v1 live): Error from server (NotFound): pods "api-v1" not found
+Step 2 (v2 expand live alongside v1): Error from server (NotFound): pods "api-v2" not found
+kubectl : ERROR:  relation "orders_demo" does not exist
+At C:\Users\nisha\.gemini\antigravity\scratch\cloud-agnostic-deployment-platform\scripts\test-migrations.ps1:244 char:1
++ kubectl exec -n app-local postgres-0 -- psql -U appuser -d appdb -c " ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR:  relatio... does not exist:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+LINE 1: UPDATE orders_demo SET full_name = customer_name WHERE full_...
+               ^
+command terminated with exit code 1
+Step 3+4 (backfill & validate): NULL full_name rows remaining = 
+Step 5 (all old v1/v2 pods drained; v3 reading full_name only): Error from server (NotFound): pods "api-v3-switch" not found
+Step 6 (contract applied AFTER zero old pods remain): Error from server (NotFound): pods "api-v3-contract" not found
+ column_name | is_nullable 
+-------------+-------------
+(0 rows)
+
+
+--- k6 verification after safe contract (15 RPS, 10s) ---
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 151     15.093158/s
+    checks_succeeded...: 0.00%   0 out of 151
+    checks_failed......: 100.00% 151 out of 151
+
+    ✗ status 200
+      ↳  0% — ✓ 0 / ✗ 151
+
+    HTTP
+    http_req_duration....: avg=17.01ms min=986.9µs med=3.56ms max=336.12ms p(90)=18.28ms p(95)=73.15ms p(99)=313.45ms
+    http_req_failed......: 100.00% 151 out of 151
+    http_reqs............: 151     15.093158/s
+
+    EXECUTION
+    iteration_duration...: avg=17.8ms  min=987µs   med=3.64ms max=402.72ms p(90)=19.75ms p(95)=75.05ms p(99)=316.03ms
+    iterations...........: 151     15.093158/s
+    vus..................: 0       min=0          max=0 
+    vus_max..............: 15      min=15         max=15
+
+    NETWORK
+    data_received........: 52 kB   5.2 kB/s
+    data_sent............: 12 kB   1.2 kB/s
+
+
+

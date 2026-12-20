@@ -1,0 +1,56 @@
+﻿=== EVIDENCE 06A: EXPAND MIGRATION (v1 + v2 SHARING ONE DB, ZERO ERRORS) ===
+Timestamp: 2026-12-20T09:35:55.8552937+05:30
+v1 pod response BEFORE expand: 200 {"version": "mig-v1", "schema": "v1", "count": 3, "rows": [{"id": 1, "name": "Alice", "amount_cents": 1500}, {"id": 2, "name": "Bob", "amount_cents": 2900}, {"id": 3, "name": "Carol", "amount_cents": 4200}]}
+
+--- Pre-deploy backup before expand ---
+tar: removing leading '/' from member names
+
+--- Startup migration logs from api-v2 ---
+
+[api:mig-v2-expand] migration already applied: v1/001_init.sql
+[api:mig-v2-expand] applying startup migration: v2_expand/002_expand_add_full_name.sql
+[api:mig-v2-expand] applied startup migration: v2_expand/002_expand_add_full_name.sql
+
+
+
+--- Applied migrations in DB ---
+                filename                |  applied_by   
+----------------------------------------+---------------
+ v1/001_init.sql                        | mig-v1
+ v2_expand/002_expand_add_full_name.sql | mig-v2-expand
+(2 rows)
+
+
+--- Direct check: old v1 pod and new v2 pod both serving ---
+api-v1: 200 {"version": "mig-v1", "schema": "v1", "count": 3, "rows": [{"id": 1, "name": "Alice", "amount_cents": 1500}, {"id": 2, "name": "Bob", "amount_cents": 2900}, {"id": 3, "name": "Carol", "amount_cents": 4200}]}
+api-v2: 200 {"version": "mig-v2-expand", "schema": "v2", "count": 3, "rows": [{"id": 1, "name": "Alice", "amount_cents": 1500}, {"id": 2, "name": "Bob", "amount_cents": 2900}, {"id": 3, "name": "Carol", "amount_cents": 4200}]}
+
+--- k6 steady load (10 RPS, 20s, Host: mig.local) across v1 + v2 ---
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 201     10.045924/s
+    checks_succeeded...: 100.00% 201 out of 201
+    checks_failed......: 0.00%   0 out of 201
+
+    ✓ status 200
+
+    HTTP
+    http_req_duration..............: avg=7.94ms min=3.23ms med=3.82ms max=157.83ms p(90)=8.68ms p(95)=25.98ms p(99)=100.94ms
+      { expected_response:true }...: avg=7.94ms min=3.23ms med=3.82ms max=157.83ms p(90)=8.68ms p(95)=25.98ms p(99)=100.94ms
+    http_req_failed................: 0.00% 0 out of 201
+    http_reqs......................: 201   10.045924/s
+
+    EXECUTION
+    iteration_duration.............: avg=8.42ms min=3.23ms med=3.85ms max=204.89ms p(90)=9.26ms p(95)=26.19ms p(99)=103.51ms
+    iterations.....................: 201   10.045924/s
+    vus............................: 0     min=0        max=0 
+    vus_max........................: 15    min=15       max=15
+
+    NETWORK
+    data_received..................: 69 kB 3.5 kB/s
+    data_sent......................: 16 kB 804 B/s
+
+
+

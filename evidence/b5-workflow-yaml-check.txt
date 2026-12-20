@@ -1,0 +1,2 @@
+﻿=== YAML SYNTAX VALIDATION (Python PyYAML check; actionlint NOT installed) ===
+PyYAML not installed

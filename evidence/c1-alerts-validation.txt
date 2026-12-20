@@ -1,0 +1,10 @@
+﻿=== PHASE C1: PROMETHEUS ALERT RULES VALIDATION ===
+Timestamp: 2026-12-20T09:42:15.1298837+05:30
+Note: Checking whether promtool is installed; validating via Prometheus Operator PrometheusRule CRD on kind.
+prometheusrule.monitoring.coreos.com/platform-slo-alerts created
+
+--- Checking loaded rule groups inside local Prometheus /api/v1/rules ---
+data-plane-saturation rules= 2 names= ['PostgresConnectionsHigh', 'RedisMemoryHigh']
+rollout-and-migrations rules= 2 names= ['CanaryRolloutAborted', 'MigrationFailureDetected']
+slo-availability-burn-rate rules= 3 names= ['SharedSloFastBurn', 'DedicatedSloFastBurn', 'ApiHighP95Latency']
+workers-and-queue rules= 3 names= ['RedisQueueBacklogHigh', 'RedisOldestJobAgeHigh', 'WorkerJobFailuresHigh']

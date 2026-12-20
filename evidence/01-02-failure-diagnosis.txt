@@ -1,0 +1,189 @@
+﻿=== DIAGNOSIS OF FAILED REQUESTS IN EVIDENCE 01 (08:04:23-08:04:25) & EVIDENCE 02 (08:08:52-08:09:08) ===
+Timestamp: 2026-12-20T08:34:35.9862490+05:30
+
+--- 1. ingress-nginx controller logs around Evidence 01 (02:34:15Z - 02:34:35Z) ---
+
+--- 2. ingress-nginx controller logs around Evidence 02 (02:38:45Z - 02:39:15Z) ---
+
+--- 2b. Sample ALL ingress-nginx log lines during 02:38:52 - 02:39:08 ---
+
+--- 2c. Count status codes in ingress-nginx logs during 02:38:45 - 02:40:30 (Evidence 02) ---
+
+--- 2d. Count status codes in ingress-nginx logs during 02:31:50 - 02:35:10 (Evidence 01) ---
+
+--- 3. ingress-nginx ConfigMap ---
+apiVersion: v1
+items:
+- apiVersion: v1
+  kind: ConfigMap
+  metadata:
+    annotations:
+      meta.helm.sh/release-name: ingress-nginx
+      meta.helm.sh/release-namespace: ingress-nginx
+    creationTimestamp: "2026-12-20T02:11:50Z"
+    labels:
+      app.kubernetes.io/component: controller
+      app.kubernetes.io/instance: ingress-nginx
+      app.kubernetes.io/managed-by: Helm
+      app.kubernetes.io/name: ingress-nginx
+      app.kubernetes.io/part-of: ingress-nginx
+      app.kubernetes.io/version: 1.15.1
+      helm.sh/chart: ingress-nginx-4.15.1
+    name: ingress-nginx-controller
+    namespace: ingress-nginx
+    resourceVersion: "5246"
+    uid: 7ac69cec-0a87-476e-baa0-10f16a7ad8a3
+- apiVersion: v1
+  data:
+    ca.crt: |
+      -----BEGIN CERTIFICATE-----
+      MIIDBTCCAe2gAwIBAgIIDxjEmxofheUwDQYJKoZIhvcNAQELBQAwFTETMBEGA1UE
+      AxMKa3ViZXJuZXRlczAeFw0yNjEyMjAwMTM2NDdaFw0zNjEyMTcwMTQxNDdaMBUx
+      EzARBgNVBAMTCmt1YmVybmV0ZXMwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEK
+      AoIBAQC4G1y3Pcl/gj/9OyHcpxk0UvovPNLYz9SdlSCDvGPr6Ps/JRv3bdeROpaJ
+      EtqHQ9pOk+u23aH/LWW7Cq8/V1FEp2j6CoZjK0J9jmhBueSRhItOI0f6ihRlS+cv
+      fOq3AOmFC6i50uTx4MzrKEDDUlp39M2skMZk3EoJvhAnhbOI8GeLVmVHKITSsIyI
+      KWyROifB2Aw5/GYpfyWsyHvAvL8QX98jDayBEH/8JKbrXN80oylzIKNTjXaNsoh0
+      9wh8cNzI8p32Mzx1j0rlbaYAadNhmS5IwQX/X5IZ/6sUov8EnghDfCIuvIUM2Uaz
+      srMf8/UTdtMHkg94Mxf3Js/+Xl87AgMBAAGjWTBXMA4GA1UdDwEB/wQEAwICpDAP
+      BgNVHRMBAf8EBTADAQH/MB0GA1UdDgQWBBTysEAE1rPD0dIUw4xCuKkRLoyy5jAV
+      BgNVHREEDjAMggprdWJlcm5ldGVzMA0GCSqGSIb3DQEBCwUAA4IBAQCEzhWI7Bh1
+      AdtR6c2qLyLP1DdT8tP43oEJWMn8JPGeKgwC4iJw5door/RynsDrl2FnsqJ+FeSO
+      1B/RMwSVvxUAOmAgH/DocPHnvMkzROvjJkBuq956QyU7lXNpkH27KHX+NJSL1jmG
+      0hRwEph5/uLlwUcVuRGIOSTN+GDAVfVgyTxmhDJCpmcAKlfT8g7iROq9gfscKFhy
+      gHxF9cRVURJrVvg/2xWqETcLN5q/RENiGU3mCfy8OZ8bhhzFVvRqRF8tW+hfuCk8
+      jCEPhe6ppmBHfBkzGTxRTLFaYsceyqQORRQIQ2MxnWdmhnzelzP4DTwkStf7uhXl
+      54iEyj8GwdDR
+      -----END CERTIFICATE-----
+  kind: ConfigMap
+  metadata:
+    annotations:
+      kubernetes.io/description: Contains a CA bundle that can be used to verify the
+        kube-apiserver when using internal endpoints such as the internal service
+        IP or kubernetes.default.svc. No other usage is guaranteed across distributions
+        of Kubernetes clusters.
+    creationTimestamp: "2026-12-20T02:10:59Z"
+    name: kube-root-ca.crt
+    namespace: ingress-nginx
+    resourceVersion: "5061"
+    uid: 90f5dd13-05fe-48ad-ac60-1980e1be4e90
+kind: List
+metadata:
+  resourceVersion: ""
+
+--- 4. Evidence 01 k6 warning timestamps ---
+
+Count Name     Group                                      
+----- ----     -----                                      
+    5 08:04:23 {08:04:23, 08:04:23, 08:04:23, 08:04:23...}
+    6 08:04:24 {08:04:24, 08:04:24, 08:04:24, 08:04:24...}
+    1 08:04:25 {08:04:25}                                 
+
+
+
+--- 5. Evidence 02 k6 warning timestamps ---
+
+Count Name     Group                                      
+----- ----     -----                                      
+    2 08:08:52 {08:08:52, 08:08:52}                       
+   15 08:08:53 {08:08:53, 08:08:53, 08:08:53, 08:08:53...}
+   15 08:08:54 {08:08:54, 08:08:54, 08:08:54, 08:08:54...}
+   24 08:08:55 {08:08:55, 08:08:55, 08:08:55, 08:08:55...}
+   22 08:08:56 {08:08:56, 08:08:56, 08:08:56, 08:08:56...}
+   27 08:08:57 {08:08:57, 08:08:57, 08:08:57, 08:08:57...}
+   27 08:08:58 {08:08:58, 08:08:58, 08:08:58, 08:08:58...}
+   28 08:08:59 {08:08:59, 08:08:59, 08:08:59, 08:08:59...}
+   28 08:09:00 {08:09:00, 08:09:00, 08:09:00, 08:09:00...}
+   29 08:09:01 {08:09:01, 08:09:01, 08:09:01, 08:09:01...}
+   29 08:09:02 {08:09:02, 08:09:02, 08:09:02, 08:09:02...}
+   30 08:09:03 {08:09:03, 08:09:03, 08:09:03, 08:09:03...}
+   29 08:09:04 {08:09:04, 08:09:04, 08:09:04, 08:09:04...}
+   30 08:09:05 {08:09:05, 08:09:05, 08:09:05, 08:09:05...}
+   30 08:09:06 {08:09:06, 08:09:06, 08:09:06, 08:09:06...}
+   28 08:09:07 {08:09:07, 08:09:07, 08:09:07, 08:09:07...}
+    4 08:09:08 {08:09:08, 08:09:08, 08:09:08, 08:09:08}   
+
+
+
+--- 6. Evidence 01 exact API startup/readiness/k6 lines ---
+
+12m         Normal    Started                        pod/app-api-d4df7c4ff-4nzcb                   Container started
+12m         Normal    Created                        pod/app-api-d4df7c4ff-zqs9j                   Container created
+12m         Normal    Started                        pod/app-api-d4df7c4ff-zqs9j                   Container started
+12m         Normal    Pulled                         pod/app-api-d4df7c4ff-4nzcb                   Container image 
+"stub-app:v1" already present on machine and can be accessed by the pod
+12m         Normal    Created                        pod/app-api-d4df7c4ff-4nzcb                   Container created
+12m         Warning   Unhealthy                      pod/app-api-d4df7c4ff-zqs9j                   Startup probe 
+failed: Get "http://10.244.0.47:8080/healthz": dial tcp 10.244.0.47:8080: connect: connection refused
+12m         Warning   Unhealthy                      pod/app-api-d4df7c4ff-4nzcb                   Startup probe 
+failed: Get "http://10.244.0.46:8080/healthz": dial tcp 10.244.0.46:8080: connect: connection refused
+10m         Normal    SuccessfulRescale              horizontalpodautoscaler/app-api               New size: 3; 
+reason: All metrics below target
+10m         Normal    SuccessfulDelete               replicaset/app-api-d4df7c4ff                  Deleted pod: 
+app-api-d4df7c4ff-4nzcb
+10m         Normal    ScalingReplicaSet              rollout/app-api                               Scaled down 
+ReplicaSet app-api-d4df7c4ff (revision 5) from 4 to 3
+10m         Normal    Killing                        pod/app-api-d4df7c4ff-4nzcb                   Stopping container 
+api
+10m         Warning   Unhealthy                      pod/app-api-d4df7c4ff-4nzcb                   Readiness probe 
+failed: Get "http://10.244.0.46:8080/readyz": dial tcp 10.244.0.46:8080: connect: connection refused
+9m13s       Normal    SuccessfulDelete               replicaset/app-api-d4df7c4ff                  Deleted pod: 
+app-api-d4df7c4ff-zqs9j
+9m13s       Normal    Killing                        pod/app-api-d4df7c4ff-zqs9j                   Stopping container 
+api
+9m13s       Normal    ScalingReplicaSet              rollout/app-api                               Scaled down 
+ReplicaSet app-api-d4df7c4ff (revision 5) from 3 to 2
+9m13s       Normal    SuccessfulRescale              horizontalpodautoscaler/app-api               New size: 2; 
+reason: All metrics below target
+9m7s        Warning   Unhealthy                      pod/app-api-d4df7c4ff-zqs9j                   Readiness probe 
+failed: Get "http://10.244.0.47:8080/readyz": dial tcp 10.244.0.47:8080: connect: connection refused
+7m28s       Normal    Killing                        pod/app-worker-596f96b679-87wfw               Stopping container 
+worker
+2m57s       Normal    Killing                        pod/app-worker-596f96b679-hdg7k               Stopping container 
+worker
+2m57s       Normal    Killing                        pod/app-worker-596f96b679-nm9gk               Stopping container 
+worker
+2m57s       Normal    Killing                        pod/app-worker-596f96b679-vdmz4               Stopping container 
+worker
+2m57s       Normal    Killing                        pod/app-worker-596f96b679-2r85f               Stopping container 
+worker
+2m57s       Normal    Killing                        pod/app-worker-596f96b679-vrkhx               Stopping container 
+worker
+2m42s       Normal    Killing                        pod/app-worker-596f96b679-98x9z               Stopping container 
+worker
+2m42s       Normal    Killing                        pod/app-worker-596f96b679-86d78               Stopping container 
+worker
+
+
+
+--- 7. k6 steady.js timeout check ---
+
+C:\Users\nisha\.gemini\antigravity\scratch\cloud-agnostic-deployment-platform\tests\load\steady.js:4:// 
+Constant-arrival-rate load through ingress-nginx for rollout & rollback evidence.
+C:\Users\nisha\.gemini\antigravity\scratch\cloud-agnostic-deployment-platform\tests\load\steady.js:7:const RATE = 
+Number(__ENV.RATE || '20');
+C:\Users\nisha\.gemini\antigravity\scratch\cloud-agnostic-deployment-platform\tests\load\steady.js:8:const DURATION = 
+__ENV.DURATION || '120s';
+C:\Users\nisha\.gemini\antigravity\scratch\cloud-agnostic-deployment-platform\tests\load\steady.js:13:      executor: 
+'constant-arrival-rate',
+C:\Users\nisha\.gemini\antigravity\scratch\cloud-agnostic-deployment-platform\tests\load\steady.js:14:      rate: RATE,
+C:\Users\nisha\.gemini\antigravity\scratch\cloud-agnostic-deployment-platform\tests\load\steady.js:16:      duration: 
+DURATION,
+C:\Users\nisha\.gemini\antigravity\scratch\cloud-agnostic-deployment-platform\tests\load\steady.js:22:    
+http_req_duration: ['p(95)<400'],
+C:\Users\nisha\.gemini\antigravity\scratch\cloud-agnostic-deployment-platform\tests\load\steady.js:29:    timeout: 
+'2s',
+
+
+
+--- 8. Current resource usage ---
+NAME                                        CPU(cores)   MEMORY(bytes)   
+ingress-nginx-controller-68554b7959-8zl7x   5m           66Mi            
+NAME                          CPU(cores)   MEMORY(bytes)   
+app-api-d4df7c4ff-c4nbf       3m           33Mi            
+app-api-d4df7c4ff-cd8q8       2m           27Mi            
+app-worker-596f96b679-4snxh   1m           30Mi            
+pgbouncer-657c788748-bqzgh    1m           1Mi             
+postgres-0                    12m          53Mi            
+redis-65c7dc8cbb-g2jm2        15m          4Mi             
+platform-control-plane: CPU=280.20% MEM=2.433GiB / 3.825GiB

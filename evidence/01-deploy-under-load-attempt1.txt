@@ -1,0 +1,2100 @@
+﻿=== EVIDENCE 01: HEALTHY v1 -> v2 CANARY DEPLOY UNDER STEADY LOAD ===
+Timestamp: 2026-12-20T07:56:35.5317058+05:30
+Load: k6 constant-arrival-rate 20 RPS for 160s via ingress-nginx (Host: api.local)
+NAME                          DESIRED   CURRENT   UP-TO-DATE   AVAILABLE   AGE
+rollout.argoproj.io/app-api   2         1         1            1           33m
+
+NAME                             READY   STATUS    RESTARTS        AGE
+pod/app-api-d4df7c4ff-rp5db      0/1     Pending   0               5s
+pod/app-api-d4df7c4ff-v7vcw      1/1     Running   1 (4m50s ago)   6m57s
+pod/app-worker-c887988c4-rp89w   1/1     Running   0               6m57s
+pod/pgbouncer-657c788748-bqzgh   1/1     Running   0               33m
+pod/postgres-0                   1/1     Running   0               33m
+pod/redis-65c7dc8cbb-g2jm2       1/1     Running   0               33m
+
+NAME                                                      REFERENCE               TARGETS              MINPODS   MAXPODS   REPLICAS   AGE
+horizontalpodautoscaler.autoscaling/app-api               Rollout/app-api         cpu: <unknown>/65%   2         6         1          33m
+horizontalpodautoscaler.autoscaling/keda-hpa-app-worker   Deployment/app-worker   <unknown>/4 (avg)    1         8         1          24m
+
+--- Triggering Helm upgrade: stub-app:v1 -> stub-app:v2 (healthy) ---
+helm : I1220 07:57:16.474563   16344 warnings.go:107] "Warning: PollingInterval is configured but is not relevant for 
+scaling. It only affects scaling when minReplicaCount = 0, idleReplicaCount is set, or useCachedMetrics is enabled, 
+but it still controls how often KEDA refreshes the ScaledObject status conditions and events"
+At line:25 char:1
++ helm upgrade app $chart --namespace app-local --values "$chart\envs\l ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (I1220 07:57:16....ons and events":String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+I1220 07:57:16.474563   16344 warnings.go:107] "Warning: CooldownPeriod is configured but is not relevant. 
+CooldownPeriod is only relevant when minReplicaCount = 0 or idleReplicaCount is set"
+level=WARN msg="upgrade failed" name=app error="conflict occurred while applying object app-local/app-api /v1, 
+Kind=Service: Apply failed with 1 conflict: conflict with \"rollouts-controller\" using v1: .spec.selector && conflict 
+occurred while applying object app-local/app-api-canary /v1, Kind=Service: Apply failed with 1 conflict: conflict with 
+\"rollouts-controller\" using v1: .spec.selector && conflict occurred while applying object app-local/app-api 
+argoproj.io/v1alpha1, Kind=Rollout: Apply failed with 1 conflict: conflict with \"kube-controller-manager\" with 
+subresource \"scale\" using argoproj.io/v1alpha1: .spec.replicas"
+Error: UPGRADE FAILED: conflict occurred while applying object app-local/app-api /v1, Kind=Service: Apply failed with 
+1 conflict: conflict with "rollouts-controller" using v1: .spec.selector && conflict occurred while applying object 
+app-local/app-api-canary /v1, Kind=Service: Apply failed with 1 conflict: conflict with "rollouts-controller" using 
+v1: .spec.selector && conflict occurred while applying object app-local/app-api argoproj.io/v1alpha1, Kind=Rollout: 
+Apply failed with 1 conflict: conflict with "kube-controller-manager" with subresource "scale" using 
+argoproj.io/v1alpha1: .spec.replicas
+
+--- Sampling canary weights and rollout status every 15s ---
+[07:57:31] canary-weight=0% | Progressing step=10 msg=updated replicas are still becoming available
+[07:57:52] canary-weight=0% | Progressing step=10 msg=updated replicas are still becoming available
+[07:58:08] canary-weight=0% | Progressing step=10 msg=updated replicas are still becoming available
+[07:58:25] canary-weight=0% | Progressing step=10 msg=updated replicas are still becoming available
+[07:58:41] canary-weight=0% | Healthy step=10 msg=
+
+--- Final Rollout status ---
+Name:            app-api
+Namespace:       app-local
+Status:          ✔ Healthy
+Strategy:        Canary
+  Step:          10/10
+  SetWeight:     100
+  ActualWeight:  100
+Images:          stub-app:v1 (stable)
+Replicas:
+  Desired:       6
+  Current:       6
+  Updated:       6
+  Ready:         6
+  Available:     6
+
+NAME                                KIND        STATUS     AGE    INFO
+⟳ app-api                           Rollout     ✔ Healthy  35m    
+└──# revision:1                                                   
+   └──⧉ app-api-d4df7c4ff           ReplicaSet  ✔ Healthy  35m    stable
+      ├──□ app-api-d4df7c4ff-v7vcw  Pod         ✔ Running  8m59s  ready:1/1,restarts:1
+      ├──□ app-api-d4df7c4ff-rp5db  Pod         ✔ Running  2m7s   ready:1/1
+      ├──□ app-api-d4df7c4ff-b8rs7  Pod         ✔ Running  95s    ready:1/1
+      ├──□ app-api-d4df7c4ff-8784j  Pod         ✔ Running  85s    ready:1/1
+      ├──□ app-api-d4df7c4ff-95zgp  Pod         ✔ Running  85s    ready:1/1
+      └──□ app-api-d4df7c4ff-9fkkt  Pod         ✔ Running  85s    ready:1/1
+
+--- AnalysisRuns ---
+kubectl : No resources found in app-local namespace.
+At line:42 char:1
++ kubectl get analysisrun -n app-local 2>&1 | Out-File -FilePath $outFi ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (No resources fo...ocal namespace.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+--- k6 raw output ---
+time="2026-12-20T07:56:48+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+At line:4 char:3
++   & k6 run --quiet --env RATE=20 --env DURATION=160s --summary-trend- ...
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (time="2026-12-2...equest timeout":String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+time="2026-12-20T07:56:48+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:48+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:48+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:48+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:48+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:48+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:48+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:48+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:53+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:53+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:53+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:56:53+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:02+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:02+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:02+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:02+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:02+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:02+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:02+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:02+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:03+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:03+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:03+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:03+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:03+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:03+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:03+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:03+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:03+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:03+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:03+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:03+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:03+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:03+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:03+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:03+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:03+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:03+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:03+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:03+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:04+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:04+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:04+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:04+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:04+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:04+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:04+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:04+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:04+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:04+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:04+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:04+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:04+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:04+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:04+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:04+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:04+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:04+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:05+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:05+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:05+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:05+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:05+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:05+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:05+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:05+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:05+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:05+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:05+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:05+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:05+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:05+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:05+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:05+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:05+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:05+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:05+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:05+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:06+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:06+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:06+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:06+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:06+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:06+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:06+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:06+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:06+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:06+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:06+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:06+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:06+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:06+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:06+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:06+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:06+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:06+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:06+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:07+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:07+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:07+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:07+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:07+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:07+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:07+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:07+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:07+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:07+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:07+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:07+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:07+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:07+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:07+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:07+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:07+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:07+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:07+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:07+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:23+05:30" level=warning msg="Request Failed" error="request timeout"
+time="2026-12-20T07:57:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:23+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:24+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:25+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:25+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:25+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:25+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:25+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:25+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:25+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:25+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:25+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:25+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:25+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:25+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:25+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:25+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:25+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:25+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:25+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:25+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:26+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:26+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:26+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:26+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:26+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:26+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:26+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:26+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:26+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:26+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:26+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:26+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:26+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:26+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:26+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:26+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:26+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:26+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:26+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:26+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:26+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:27+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:27+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:27+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:27+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:27+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:27+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:27+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:27+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:27+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:27+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:27+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:27+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:27+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:27+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:28+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:28+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:28+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:28+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:28+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:28+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:28+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:28+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:28+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:28+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:28+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:28+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:28+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:29+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:29+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:29+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:29+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:29+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:29+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:29+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:29+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:29+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:29+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:29+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:29+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:29+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:29+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:29+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:29+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:29+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:29+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:29+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:29+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:30+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:30+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:30+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:30+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:30+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:30+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:30+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:30+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:30+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:30+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:30+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:30+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:30+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:30+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:30+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:30+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:30+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:30+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:30+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:30+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:31+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:31+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:31+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:57:31+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:04+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:07+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:07+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:07+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:07+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:07+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:07+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:07+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:07+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:07+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:08+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:09+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:10+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:10+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:10+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:10+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:10+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:10+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:10+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:10+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:10+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:10+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:10+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:10+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:10+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:10+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:10+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:10+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:10+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:10+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:10+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:11+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:11+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:11+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:11+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:11+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:11+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:11+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:11+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:11+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:11+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:11+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:11+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:11+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:11+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:11+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:11+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:11+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:11+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:11+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:11+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:12+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:12+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:12+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:12+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:12+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:12+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:12+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:12+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:12+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:12+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:12+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:12+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:12+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:12+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:12+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:12+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:12+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:12+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:12+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:13+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:13+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:13+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:13+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:13+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:13+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:13+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:13+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:13+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:13+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:13+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:13+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:13+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:13+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:13+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:13+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:13+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:13+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:13+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:13+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:14+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:14+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:14+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:14+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:14+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:14+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:14+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:14+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:14+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:14+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:14+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:14+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:14+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:14+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:14+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:14+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:14+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:15+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:15+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:15+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:15+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:15+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:15+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:15+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:15+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:15+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:15+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:15+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:15+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:15+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:15+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:15+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:15+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:15+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:15+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:15+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:16+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:16+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:16+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:16+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:16+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:16+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:16+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:16+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:16+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:16+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:16+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:16+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:16+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:16+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:16+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:16+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:16+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:16+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:16+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:16+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:17+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:17+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:17+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:17+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:17+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:17+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:17+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:17+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:17+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:17+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:17+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:17+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:17+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:17+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:17+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:17+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:17+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:17+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:17+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:17+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:18+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:18+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:18+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:18+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:18+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:18+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:18+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:18+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:18+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:18+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:18+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:18+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:18+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:18+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:18+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:18+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:18+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:18+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:18+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:18+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:19+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:19+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:19+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:19+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:19+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:19+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:19+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:19+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:19+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:19+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:19+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:19+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:19+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:19+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:19+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:19+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:19+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:19+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:19+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:19+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:20+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:20+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:20+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:20+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:20+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:20+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:20+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:20+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:20+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:20+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:20+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:20+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:20+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:20+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:20+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:20+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:20+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:20+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:20+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:20+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:21+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:22+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:47+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:47+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:47+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:47+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:48+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:48+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:48+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:48+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:48+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:48+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:48+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:48+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:48+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:48+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:48+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:48+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:48+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:48+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:48+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:48+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:48+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:49+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:50+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:51+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:52+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:53+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:53+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:53+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:53+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:53+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:53+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:53+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:53+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:53+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:53+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:53+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:53+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:53+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:53+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:53+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:53+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:53+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:53+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:53+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:53+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:54+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:54+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:54+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:54+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:54+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:54+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:54+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:54+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:54+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:54+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:54+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:54+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:54+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:54+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:54+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:54+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:54+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:54+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:55+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:55+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:55+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:55+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:55+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:55+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:55+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:55+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:55+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:55+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:55+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:55+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:55+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:55+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:55+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:55+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:55+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:55+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:55+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:55+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:56+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:56+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:56+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:56+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:56+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:56+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:56+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:56+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:56+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:56+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:56+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:56+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:56+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:56+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:56+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:56+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:56+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:56+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:56+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:56+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:57+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:57+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:57+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:57+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:57+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:57+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:57+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:57+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:57+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:57+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:57+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:57+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:57+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:57+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:57+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:57+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:57+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:57+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:57+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:57+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:58+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:58+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:58+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:58+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:58+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:58+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:58+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:58+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:58+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:58+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:58+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:58+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:58+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:58+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:58+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:58+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:58+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:58+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:58+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:58+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:59+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:59+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:59+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:59+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:59+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:59+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:59+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:59+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:59+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:59+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:59+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:59+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:59+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:59+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:59+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:59+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:59+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:59+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:59+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:58:59+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:00+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:00+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:00+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:00+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:00+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:00+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:00+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:00+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:00+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:00+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:00+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:00+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:00+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:00+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:00+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:00+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:00+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:00+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:00+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:00+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:01+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:01+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:01+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:01+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:01+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:01+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:01+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:01+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:01+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:01+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:01+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:01+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:01+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:01+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:01+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:01+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:01+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:01+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:01+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:01+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:02+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:02+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:02+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:02+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:02+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:02+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:02+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:02+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:02+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:02+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:02+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:02+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:02+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:02+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:02+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:02+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:02+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:02+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:02+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:02+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:03+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:03+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:03+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:03+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:03+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+time="2026-12-20T07:59:03+05:30" level=warning msg="Request Failed" error="Get \"http://localhost:8080/\": request 
+timeout"
+
+
+  Γûê THRESHOLDS 
+
+    http_req_duration
+    Γ£ù 'p(95)<400' p(95)=2s
+
+
+  Γûê TOTAL RESULTS 
+
+    checks_total.......: 3177   19.857622/s
+    checks_succeeded...: 54.92% 1745 out of 3177
+    checks_failed......: 45.07% 1432 out of 3177
+
+    Γ£ù status 200
+      Γå│  54% ΓÇö Γ£ô 1745 / Γ£ù 1432
+
+    HTTP
+    http_req_duration..............: avg=707.72ms min=1.1ms  med=36.4ms  max=2.16s p(90)=1.99s    p(95)=2s    p(99)=2s   
+      { expected_response:true }...: avg=152.57ms min=2.52ms med=9.18ms  max=1.99s p(90)=569.27ms p(95)=1.03s p(99)=1.72s
+    http_req_failed................: 45.07% 1432 out of 3177
+    http_reqs......................: 3177   19.857622/s
+
+    EXECUTION
+    dropped_iterations.............: 24     0.15001/s
+    iteration_duration.............: avg=709.51ms min=1.53ms med=37.37ms max=2.27s p(90)=2s       p(95)=2s    p(99)=2s   
+    iterations.....................: 3177   19.857622/s
+    vus............................: 1      min=0            max=42
+    vus_max........................: 43     min=20           max=43
+
+    NETWORK
+    data_received..................: 528 kB 3.3 kB/s
+    data_sent......................: 207 kB 1.3 kB/s
+
+
+
+time="2026-12-20T07:59:26+05:30" level=error msg="thresholds on metrics 'http_req_duration' have been crossed"
+
+--- Docker stats after deploy ---
+platform-control-plane: CPU=85.22% MEM=2.651GiB / 3.825GiB

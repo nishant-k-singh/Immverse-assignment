@@ -1,0 +1,120 @@
+﻿=== EVIDENCE 01 (V2): HEALTHY v1 -> v2 CANARY DEPLOY UNDER STEADY LOAD (TUNED ingress-nginx) ===
+Timestamp: 2026-12-20T08:37:25.5431132+05:30
+Load: k6 constant-arrival-rate 20 RPS for 190s (TIMEOUT=5s) via tuned ingress-nginx (Host: api.local)
+Changes vs v1 run: worker-shutdown-timeout=30s, proxy-next-upstream=error timeout http_502 http_503 http_504 (tries=3), worker-processes=2, upstream-keepalive-connections=32, relaxed controller probes.
+--- Initial state ---
+NAME                          DESIRED   CURRENT   UP-TO-DATE   AVAILABLE   AGE
+rollout.argoproj.io/app-api   2         2         2            2           74m
+
+NAME                              READY   STATUS    RESTARTS   AGE
+pod/app-api-d4df7c4ff-cd8q8       1/1     Running   2          29m
+pod/app-api-d4df7c4ff-djwxx       1/1     Running   0          21s
+pod/app-worker-596f96b679-4snxh   1/1     Running   0          40m
+pod/pgbouncer-657c788748-bqzgh    1/1     Running   0          74m
+pod/postgres-0                    1/1     Running   0          74m
+pod/redis-65c7dc8cbb-g2jm2        1/1     Running   0          74m
+
+NAME                                                      REFERENCE               TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+horizontalpodautoscaler.autoscaling/app-api               Rollout/app-api         cpu: 4%/65%   2         6         2          74m
+horizontalpodautoscaler.autoscaling/keda-hpa-app-worker   Deployment/app-worker   0/4 (avg)     1         8         1          64m
+NAME                                        READY   STATUS    RESTARTS   AGE
+ingress-nginx-controller-5474b4bfd7-l6tjj   1/1     Running   0          2m7s
+
+--- Triggering canary rollout: stub-app:v1 -> stub-app:v2 (healthy) ---
+rollout "app-api" image updated
+
+--- Sampling canary-weight, Rollout phase, and Docker stats every 15s ---
+[08:37:53] canary-weight=5% | phase=Paused step=1 avail=3 | CPU=148.21% MEM=2.443GiB / 3.825GiB
+[08:38:10] canary-weight=5% | phase=Paused step=1 avail=3 | CPU=86.51% MEM=2.436GiB / 3.825GiB
+[08:38:27] canary-weight=20% | phase=Paused step=4 avail=3 | CPU=61.56% MEM=2.424GiB / 3.825GiB
+[08:38:43] canary-weight=20% | phase=Paused step=4 avail=3 | CPU=84.66% MEM=2.415GiB / 3.825GiB
+[08:39:00] canary-weight=50% | phase=Paused step=7 avail=3 | CPU=59.58% MEM=2.415GiB / 3.825GiB
+[08:39:17] canary-weight=50% | phase=Paused step=7 avail=3 | CPU=74.77% MEM=2.418GiB / 3.825GiB
+[08:39:34] canary-weight=50% | phase=Progressing step=8 avail=3 | CPU=169.53% MEM=2.423GiB / 3.825GiB
+[08:39:50] canary-weight=0% | phase=Healthy step=10 avail=4 | CPU=79.24% MEM=2.449GiB / 3.825GiB
+
+--- Final Rollout status ---
+Name:            app-api
+Namespace:       app-local
+Status:          ✔ Healthy
+Strategy:        Canary
+  Step:          10/10
+  SetWeight:     100
+  ActualWeight:  100
+Images:          stub-app:v1
+                 stub-app:v2 (stable)
+Replicas:
+  Desired:       2
+  Current:       4
+  Updated:       2
+  Ready:         4
+  Available:     4
+
+NAME                                 KIND         STATUS        AGE    INFO
+⟳ app-api                            Rollout      ✔ Healthy     76m    
+├──# revision:6                                                        
+│  ├──⧉ app-api-6bb7dfd7f6           ReplicaSet   ✔ Healthy     37m    stable
+│  │  ├──□ app-api-6bb7dfd7f6-7d5v2  Pod          ✔ Running     2m13s  ready:1/1
+│  │  └──□ app-api-6bb7dfd7f6-d2s7d  Pod          ✔ Running     18s    ready:1/1
+│  ├──α app-api-6bb7dfd7f6-6-2       AnalysisRun  ✔ Successful  98s    ✔ 4
+│  ├──α app-api-6bb7dfd7f6-6-5       AnalysisRun  ✔ Successful  63s    ✔ 4
+│  └──α app-api-6bb7dfd7f6-6-8       AnalysisRun  ✔ Successful  28s    ✔ 4
+├──# revision:5                                                        
+│  └──⧉ app-api-d4df7c4ff            ReplicaSet   ✔ Healthy     76m    delay:19s
+│     ├──□ app-api-d4df7c4ff-cd8q8   Pod          ✔ Running     31m    ready:1/1,restarts:2
+│     └──□ app-api-d4df7c4ff-djwxx   Pod          ✔ Running     2m48s  ready:1/1
+├──# revision:4                                                        
+│  ├──⧉ app-api-6789d5bc56           ReplicaSet   • ScaledDown  31m    delay:passed
+│  └──α app-api-6789d5bc56-4-2       AnalysisRun  ✖ Failed      30m    ✔ 2,✖ 2
+└──# revision:2                                                        
+   ├──α app-api-6bb7dfd7f6-2-5       AnalysisRun  ✔ Successful  36m    ✔ 4
+   └──α app-api-6bb7dfd7f6-2-8       AnalysisRun  ✔ Successful  35m    ✔ 4
+
+--- AnalysisRuns ---
+NAME                     STATUS       AGE
+app-api-6789d5bc56-4-2   Failed       30m
+app-api-6bb7dfd7f6-2-5   Successful   36m
+app-api-6bb7dfd7f6-2-8   Successful   35m
+app-api-6bb7dfd7f6-6-2   Successful   98s
+app-api-6bb7dfd7f6-6-5   Successful   63s
+app-api-6bb7dfd7f6-6-8   Successful   28s
+
+--- ingress-nginx restart check ---
+NAME                                        READY   STATUS    RESTARTS   AGE
+ingress-nginx-controller-5474b4bfd7-l6tjj   1/1     Running   0          4m34s
+
+--- k6 raw output ---
+
+
+  Γûê THRESHOLDS 
+
+    http_req_duration
+    Γ£ô 'p(95)<400' p(95)=21.16ms
+
+
+  Γûê TOTAL RESULTS 
+
+    checks_total.......: 3800    20.000912/s
+    checks_succeeded...: 100.00% 3800 out of 3800
+    checks_failed......: 0.00%   0 out of 3800
+
+    Γ£ô status 200
+
+    HTTP
+    http_req_duration..............: avg=7.56ms min=1.76ms med=4.13ms max=335.35ms p(90)=11.07ms p(95)=21.16ms p(99)=73.28ms
+      { expected_response:true }...: avg=7.56ms min=1.76ms med=4.13ms max=335.35ms p(90)=11.07ms p(95)=21.16ms p(99)=73.28ms
+    http_req_failed................: 0.00%  0 out of 3800
+    http_reqs......................: 3800   20.000912/s
+
+    EXECUTION
+    iteration_duration.............: avg=7.64ms min=2.31ms med=4.15ms max=335.37ms p(90)=11.39ms p(95)=21.51ms p(99)=73.29ms
+    iterations.....................: 3800   20.000912/s
+    vus............................: 0      min=0         max=1 
+    vus_max........................: 20     min=20        max=20
+
+    NETWORK
+    data_received..................: 813 kB 4.3 kB/s
+    data_sent......................: 247 kB 1.3 kB/s
+
+
+

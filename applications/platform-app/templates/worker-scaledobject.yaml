@@ -1,0 +1,29 @@
+{{- if and .Values.worker.enabled .Values.worker.keda.enabled }}
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ include "platform-app.fullname" . }}-worker
+  labels:
+    {{- include "platform-app.workerLabels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "platform-app.fullname" . }}-worker
+  minReplicaCount: {{ .Values.worker.keda.minReplicaCount }}
+  maxReplicaCount: {{ .Values.worker.keda.maxReplicaCount }}
+  pollingInterval: {{ .Values.worker.keda.pollingInterval }}
+  cooldownPeriod: {{ .Values.worker.keda.cooldownPeriod }}
+  triggers:
+    - type: redis
+      metadata:
+        # KEDA operator runs in the `keda` namespace, so short cluster service names
+        # need the FQDN; external cloud endpoints (containing a dot) pass through as-is.
+        {{- if contains "." .Values.config.redisHost }}
+        address: {{ printf "%s:%s" .Values.config.redisHost .Values.config.redisPort | quote }}
+        {{- else }}
+        address: {{ printf "%s.%s.svc.cluster.local:%s" .Values.config.redisHost .Release.Namespace .Values.config.redisPort | quote }}
+        {{- end }}
+        listName: {{ .Values.worker.queueName | quote }}
+        listLength: {{ .Values.worker.keda.listLength | quote }}
+{{- end }}

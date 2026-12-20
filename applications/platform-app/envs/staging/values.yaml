@@ -1,0 +1,31 @@
+# Pipeline promotion stage 2: staging (namespace: app-staging on the single AWS cluster).
+# Promoted by exact sha256 digest after dev verification passes.
+
+environment: staging
+tenant: shared
+
+api:
+  replicas: 2
+  minAvailable: 1
+  hpa:
+    minReplicas: 2
+    maxReplicas: 8
+  ingress:
+    enabled: true
+    host: api-staging.example.com
+  canary:
+    pauseSeconds: 30
+
+worker:
+  replicas: 2
+  minAvailable: 1
+  keda:
+    minReplicaCount: 2
+    maxReplicaCount: 12
+
+externalSecrets:
+  enabled: true
+  remoteSecretName: platform/staging/app
+
+networkPolicy:
+  enabled: true

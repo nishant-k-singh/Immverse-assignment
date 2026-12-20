@@ -1,0 +1,22 @@
+﻿=== FLEET ROLLOUT (Shared -> Dedicated Rings -> Regions, Halt on Failure) ===
+Target image: stub-app:v2 | Simulated failing tenant: beta-eu
+[08:58:06] ------------------------------------------------------------
+[08:58:06] Starting Ring 0: Shared (EU eu-central-1)
+[08:58:06]   Deploying to tenant 'shared' (ns=app-local, rollout=app-api)...
+[08:58:10]   Health check PASS: phase=Healthy avail=2 readyz={"status": "ready", "version": "stub-v1", "redis": true, "postgres": true}
+[08:58:10] Ring 0 completed successfully.
+[08:58:10] ------------------------------------------------------------
+[08:58:10] Starting Ring 1: Dedicated Ring 1 (EU canary tenant)
+[08:58:10]   Deploying to tenant 'beta-eu' (ns=tenant-beta-eu, rollout=app-beta-eu-api)...
+[08:58:10]   [FAULT INJECTION] Simulating failing rollout gate for 'beta-eu' (non-existent image stub-app:does-not-exist-fail)...
+[08:58:10]     rollout "app-beta-eu-api" image updated
+[08:58:26]   Health check pods in tenant-beta-eu:
+[08:58:26]     app-beta-eu-api-555b7fc874-k6sxn   0/1   ErrImageNeverPull   0     15s
+[08:58:26]     app-beta-eu-api-64b8646bdc-24qr7   0/1   Running             0     38s
+[08:58:26]   [HALT] Tenant 'beta-eu' FAILED health gate in Ring 1 (2 unhealthy pod(s)).
+[08:58:26]   [HALT] Stopping fleet rollout immediately! Ring 2+ will NOT receive stub-app:v2.
+[08:58:26]   [RECOVER] Rolling back 'beta-eu' to previous healthy revision...
+[08:58:26]     rollout 'app-beta-eu-api' undo
+[08:58:27]     rollout 'app-beta-eu-api' fully promoted
+[08:58:32]   Post-rollback pods in tenant-beta-eu: app-beta-eu-api-64b8646bdc-24qr7   0/1   Running   0     44s
+Fleet rollout exit code: 1

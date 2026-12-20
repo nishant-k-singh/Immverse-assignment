@@ -1,0 +1,74 @@
+﻿=== TENANT ONBOARDING & VALIDATION: C:\Users\nisha\.gemini\antigravity\scratch\cloud-agnostic-deployment-platform\tenants\dedicated\beta-eu.yaml ===
+Started: 2026-12-20T08:59:26.1344267+05:30
+[1/5] Parsed tenant='beta-eu' namespace='tenant-beta-eu' residency='eu' ring='1'
+[2/5] Validating EU residency policy via Terraform module...
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  + create
+
+Terraform will perform the following actions:
+
+  # module.tenant.terraform_data.eu_residency_guard will be created
+  + resource "terraform_data" "eu_residency_guard" {
+      + id     = (known after apply)
+      + input  = {
+          + data_residency = "eu"
+          + regions        = {
+              + backups  = "eu-central-1"
+              + compute  = "eu-central-1"
+              + database = "eu-central-1"
+              + logs     = "eu-central-1"
+              + redis    = "eu-central-1"
+              + replica  = "eu-west-1"
+            }
+          + tenant         = "beta-eu"
+        }
+      + output = (known after apply)
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.
+
+Changes to Outputs:
+  + tenant_summary = {
+      + compliant      = true
+      + data_residency = "eu"
+      + name           = "beta-eu"
+      + namespace      = "tenant-beta-eu"
+      + regions        = {
+          + backups  = "eu-central-1"
+          + compute  = "eu-central-1"
+          + database = "eu-central-1"
+          + logs     = "eu-central-1"
+          + redis    = "eu-central-1"
+          + replica  = "eu-west-1"
+        }
+      + ring           = 1
+      + slo_target     = "99.95%"
+      + tier           = "dedicated"
+    }
+
+─────────────────────────────────────────────────────────────────────────────
+
+Note: You didn't use the -out option to save this plan, so Terraform can't
+guarantee to take exactly these actions if you run "terraform apply" now.
+EU residency policy check: PASS
+[3/5] Preparing namespace 'tenant-beta-eu' and secret...
+namespace/tenant-beta-eu created
+secret/local-app-secrets created
+[4/5] Deploying platform-app Helm chart for tenant 'beta-eu' into 'tenant-beta-eu'...
+Release "app-beta-eu" does not exist. Installing it now.
+NAME: app-beta-eu
+LAST DEPLOYED: Sun Dec 20 08:59:33 2026
+NAMESPACE: tenant-beta-eu
+STATUS: deployed
+REVISION: 1
+DESCRIPTION: Install complete
+TEST SUITE: None
+pod/app-beta-eu-api-64b8646bdc-9h9sk condition met
+Pod status: app-beta-eu-api-64b8646bdc-9h9sk   1/1   Running   0     21s
+[5/5] Verifying /readyz and Prometheus tenant label...
+/readyz: {"status": "ready", "version": "stub-v1", "redis": true, "postgres": true}
+Prometheus tenant metric check: {"status":"success","data":{"resultType":"vector","result":[{"metric":{"__name__":"http_requests_total","app_kubernetes_io_version":"stub-v1","container":"api","endpoint":"http","instance":"10.244.0.66:8080","job":"app-beta-eu-api","method":"GET","namespace":"tenant-beta-eu","path":"/","platform_io_tenant":"beta-eu","pod":"app-beta-eu-api-64b8646bdc-9h9sk","rollouts_pod_template_hash":"64b8646bdc","service":"app-beta-eu-api","status":"200","version":"stub-v1"},"value":[1797737418.191,"1"]}]}}
+=== ONBOARDING COMPLETE for 'beta-eu' in 52.1s (target: < 1800s / 30 min) ===
+{"status":"success","data":{"resultType":"vector","result":[{"metric":{"platform_io_tenant":"shared"},"value":[1797737447.401,"11920"]},{"metric":{"platform_io_tenant":"beta-eu"},"value":[1797737447.401,"1"]}]}}

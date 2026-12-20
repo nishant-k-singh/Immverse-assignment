@@ -1,0 +1,124 @@
+﻿=== PHASE B1: TERRAFORM FMT, INIT (-backend=false), AND VALIDATE (with shared plugin cache) ===
+Timestamp: 2026-12-20T08:52:58.0501095+05:30
+Terraform version: Terraform v1.15.8
+fmt -check exit=0
+
+--- infrastructure\bootstrap ---
+any changes that are required for your infrastructure. All Terraform commands
+should now work.
+
+If you ever set or change modules or backend configuration for Terraform,
+rerun this command to reinitialize your working directory. If you forget, other
+commands will detect it and remind you to do so if necessary.
+init exit=0
+Success! The configuration is valid.
+
+validate exit=0
+
+--- infrastructure\modules\networking ---
+any changes that are required for your infrastructure. All Terraform commands
+should now work.
+
+If you ever set or change modules or backend configuration for Terraform,
+rerun this command to reinitialize your working directory. If you forget, other
+commands will detect it and remind you to do so if necessary.
+init exit=0
+Success! The configuration is valid.
+
+validate exit=0
+
+--- infrastructure\modules\kubernetes ---
+any changes that are required for your infrastructure. All Terraform commands
+should now work.
+
+If you ever set or change modules or backend configuration for Terraform,
+rerun this command to reinitialize your working directory. If you forget, other
+commands will detect it and remind you to do so if necessary.
+init exit=0
+Success! The configuration is valid.
+
+validate exit=0
+
+--- infrastructure\modules\data ---
+any changes that are required for your infrastructure. All Terraform commands
+should now work.
+
+If you ever set or change modules or backend configuration for Terraform,
+rerun this command to reinitialize your working directory. If you forget, other
+commands will detect it and remind you to do so if necessary.
+init exit=0
+Success! The configuration is valid.
+
+validate exit=0
+
+--- infrastructure\modules\identity-secrets ---
+any changes that are required for your infrastructure. All Terraform commands
+should now work.
+
+If you ever set or change modules or backend configuration for Terraform,
+rerun this command to reinitialize your working directory. If you forget, other
+commands will detect it and remind you to do so if necessary.
+init exit=0
+Success! The configuration is valid.
+
+validate exit=0
+
+--- infrastructure\modules\tenant ---
+any changes that are required for your infrastructure. All Terraform commands
+should now work.
+
+If you ever set or change modules or backend configuration for Terraform,
+rerun this command to reinitialize your working directory. If you forget, other
+commands will detect it and remind you to do so if necessary.
+init exit=0
+Success! The configuration is valid.
+
+validate exit=0
+
+--- infrastructure\environments\aws ---
+any changes that are required for your infrastructure. All Terraform commands
+should now work.
+
+If you ever set or change modules or backend configuration for Terraform,
+rerun this command to reinitialize your working directory. If you forget, other
+commands will detect it and remind you to do so if necessary.
+init exit=0
+Success! The configuration is valid.
+
+validate exit=0
+
+--- infrastructure\platform ---
+any changes that are required for your infrastructure. All Terraform commands
+should now work.
+
+If you ever set or change modules or backend configuration for Terraform,
+rerun this command to reinitialize your working directory. If you forget, other
+commands will detect it and remind you to do so if necessary.
+init exit=0
+Success! The configuration is valid.
+
+validate exit=0
+
+--- infrastructure\app ---
+any changes that are required for your infrastructure. All Terraform commands
+should now work.
+
+If you ever set or change modules or backend configuration for Terraform,
+rerun this command to reinitialize your working directory. If you forget, other
+commands will detect it and remind you to do so if necessary.
+init exit=0
+Success! The configuration is valid.
+
+validate exit=0
+
+--- tests\terraform\eu-residency ---
+any changes that are required for your infrastructure. All Terraform commands
+should now work.
+
+If you ever set or change modules or backend configuration for Terraform,
+rerun this command to reinitialize your working directory. If you forget, other
+commands will detect it and remind you to do so if necessary.
+init exit=0
+Success! The configuration is valid.
+
+validate exit=0

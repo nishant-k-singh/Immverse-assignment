@@ -1,0 +1,40 @@
+﻿=== EVIDENCE 06D: ROLLBACK AFTER EXPAND vs CONTRACT + RECOVERY PATHS ===
+Timestamp: 2026-12-20T09:18:21.0757999+05:30
+
+--- Part 1: Rollback AFTER CONTRACT (schema has dropped customer_name) ---
+Rolling back to api-v1 (RUN_MIGRATIONS_ON_STARTUP=false): Error from server (NotFound): pods "api-v1" not found
+
+--- Recovery A: Forward-fix (route traffic to api-v3) ---
+Forward-fix api-v3: Error from server (NotFound): pods "api-v3" not found
+
+--- Recovery B: Restore pre-contract backup into disposable DB (proves v1 schema returns!) ---
+kubectl : ERROR:  DROP DATABASE cannot run inside a transaction block
+At C:\Users\nisha\.gemini\antigravity\scratch\cloud-agnostic-deployment-platform\scripts\test-migrations.ps1:205 char:1
++ kubectl exec -n app-local postgres-0 -- psql -U appuser -d postgres - ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR:  DROP DA...ansaction block:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+command terminated with exit code 1
+Restored schema columns (disposable DB 'appdb_mig_restore_test'):
+kubectl : psql: error: connection to server on socket "/run/postgresql/.s.PGSQL.5432" failed: FATAL:  database 
+"appdb_mig_restore_test" does not exist
+At C:\Users\nisha\.gemini\antigravity\scratch\cloud-agnostic-deployment-platform\scripts\test-migrations.ps1:214 char:1
++ kubectl exec -n app-local postgres-0 -- psql -U appuser -d $rdb -c "S ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (psql: error: co... does not exist:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+command terminated with exit code 2
+kubectl : psql: error: connection to server on socket "/run/postgresql/.s.PGSQL.5432" failed: FATAL:  database 
+"appdb_mig_restore_test" does not exist
+At C:\Users\nisha\.gemini\antigravity\scratch\cloud-agnostic-deployment-platform\scripts\test-migrations.ps1:215 char:1
++ kubectl exec -n app-local postgres-0 -- psql -U appuser -d $rdb -c "S ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (psql: error: co... does not exist:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+command terminated with exit code 2
+
+--- Part 2: Rollback AFTER EXPAND (nullable full_name added, customer_name still present) ---
+After rolling back from v2 -> v1 (expand schema still intact): Error from server (NotFound): pods "api-v1" not found

@@ -1,0 +1,32 @@
+# Per-tenant PromQL Query Set (uses platform_io_tenant label copied by ServiceMonitor)
+# Replace <tenant> with e.g. shared, acme-eu, beta-eu (or omit filter for per-tenant breakdown).
+
+# 1. Request rate (RPS) per tenant
+sum by (platform_io_tenant) (rate(http_requests_total[1m]))
+
+# 2. 5xx error ratio per tenant (SLO: < 0.001 shared / < 0.0005 dedicated over 30d window)
+sum by (platform_io_tenant) (rate(http_requests_total{status=~"5.."}[5m]))
+/
+clamp_min(sum by (platform_io_tenant) (rate(http_requests_total[5m])), 0.001)
+
+# 3. p95 latency (seconds) per tenant (SLO target: < 0.4s)
+histogram_quantile(0.95,
+  sum by (le, platform_io_tenant) (rate(http_request_duration_seconds_bucket[5m]))
+)
+
+# 4. Availability (non-5xx ratio) per tenant
+1 - (
+  sum by (platform_io_tenant) (rate(http_requests_total{status=~"5.."}[5m]))
+  /
+  clamp_min(sum by (platform_io_tenant) (rate(http_requests_total[5m])), 0.001)
+)
+
+# 5. Active pods scraped per tenant
+count by (platform_io_tenant) (up{job=~".*-api"} == 1)
+
+# 6. Error-budget burn rate (14.4x fast burn alert for 99.9% SLO = 0.001 error budget)
+(
+  sum by (platform_io_tenant) (rate(http_requests_total{status=~"5.."}[5m]))
+  /
+  clamp_min(sum by (platform_io_tenant) (rate(http_requests_total[5m])), 0.001)
+) / 0.001 > 14.4

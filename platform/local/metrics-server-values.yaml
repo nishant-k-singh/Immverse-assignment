@@ -1,0 +1,15 @@
+# metrics-server values for local kind.
+# kind kubelets use self-signed TLS certs, so --kubelet-insecure-tls is required
+# locally only. On AWS EKS, kubelet serving certs are managed by EKS and this flag
+# is NOT used.
+args:
+  - --kubelet-insecure-tls
+  - --kubelet-preferred-address-types=InternalIP,Hostname,ExternalIP
+  - --metric-resolution=15s
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 192Mi

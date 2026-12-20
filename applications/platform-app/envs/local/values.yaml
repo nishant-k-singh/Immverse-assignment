@@ -1,0 +1,114 @@
+# Ultra-lean local kind values (fits 4 GB Docker VM alongside Prometheus, KEDA, Argo Rollouts).
+# Production capacity targets (20+ API pods, ~83 workers) remain unchanged in values.yaml
+# and envs/prod/values.yaml.
+
+environment: local
+tenant: shared
+
+image:
+  repository: stub-app
+  tag: v1
+  digest: ""
+  version: "stub-v1"
+  pullPolicy: Never
+
+api:
+  replicas: 2
+  minAvailable: 1
+  hpa:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 65
+    scaleUpStabilizationSeconds: 0
+    scaleDownStabilizationSeconds: 120
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 160Mi
+  terminationGracePeriodSeconds: 30
+  preStopSleepSeconds: 5
+  service:
+    type: ClusterIP
+    port: 80
+    nodePort: null
+  ingress:
+    enabled: true
+    className: nginx
+    host: api.local
+    annotations: {}
+  canary:
+    # Exact canary traffic weights (5 -> 20 -> 50 -> 100) via ingress-nginx.
+    pauseSeconds: 25
+    progressDeadlineSeconds: 90
+    trafficRouting:
+      enabled: true
+      provider: nginx
+    analysis:
+      enabled: true
+      prometheusAddress: http://prometheus-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
+      errorRateThreshold: 0.02
+      p95LatencySecondsThreshold: 0.4
+      interval: 10s
+      count: 2
+      failureLimit: 1
+  extraEnv:
+    - name: MODE
+      value: api
+    - name: BAD_RELEASE
+      value: "false"
+    - name: ERROR_RATE
+      value: "0.0"
+    - name: INJECT_LATENCY_MS
+      value: "0"
+    - name: DEFAULT_JOB_MS
+      value: "500"
+
+worker:
+  replicas: 1
+  minAvailable: 0
+  terminationGracePeriodSeconds: 90
+  preStopSleepSeconds: 2
+  queueName: jobs
+  keda:
+    enabled: true
+    minReplicaCount: 1
+    maxReplicaCount: 8
+    listLength: "4"
+    cooldownPeriod: 60
+    pollingInterval: 10
+  resources:
+    requests:
+      cpu: 30m
+      memory: 48Mi
+    limits:
+      memory: 128Mi
+  extraEnv:
+    - name: MODE
+      value: worker
+    - name: DEFAULT_JOB_MS
+      value: "500"
+
+serviceMonitor:
+  enabled: true
+  interval: 10s
+  scrapeTimeout: 5s
+
+topologySpread:
+  enabled: false
+
+config:
+  redisHost: redis
+  redisPort: "6379"
+  existingSecretName: local-app-secrets
+  databaseUrlSecretKey: database-url
+  redisUrlSecretKey: redis-url
+
+externalSecrets:
+  enabled: false
+
+# Local-only in-cluster dependencies (on AWS, these are RDS PostgreSQL + ElastiCache Redis).
+localDependencies:
+  enabled: true
